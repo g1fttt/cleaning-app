@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "module": "nodenext",
+    "target": "esnext"
+  },
+  "exclude": ["node_modules", "dist"]
+}
