@@ -1,3 +1,5 @@
+PRAGMA user_version = 1;
+
 -- NOTE: It is better to rename user to "Unknown user" instead of deleting it.
 CREATE TABLE user (
   id            INTEGER           PRIMARY KEY,
@@ -33,11 +35,11 @@ CREATE TABLE task (
   difficulty    TEXT    NOT NULL  CHECK (difficulty IN ('trivial', 'easy', 'medium', 'hard')),
   category      TEXT,
   status        TEXT    NOT NULL  DEFAULT 'open' CHECK (status IN ('open', 'claimed', 'done')),
-  created_by    INTEGER,
+  created_by    INTEGER NOT NULL,
   created_at    TEXT    NOT NULL,
   completed_at  TEXT,
 
-  FOREIGN KEY (assignee_id) REFERENCES user (id),
+  FOREIGN KEY (assignee_id) REFERENCES user (id) ON DELETE RESTRICT,
   FOREIGN KEY (team_id)     REFERENCES team (id) ON DELETE CASCADE,
   FOREIGN KEY (created_by)  REFERENCES user (id) ON DELETE RESTRICT,
 
