@@ -36,6 +36,16 @@ function prepareOperations(db) {
     WHERE id = @id
   `)
 
+  const selectRegisteredUser = db.prepare(`
+    SELECT
+      id,
+      name,
+      created_at AS createdAt,
+      password_hash AS passwordHash
+    FROM user
+    WHERE login = @login
+  `)
+
   const insertTask = db.prepare(`
     INSERT INTO task (team_id, title, difficulty, category, created_by, created_at)
     VALUES (@teamID, @title, @difficulty, @category, @createdBy, @createdAt)
@@ -99,6 +109,23 @@ function prepareOperations(db) {
     WHERE id = @id AND status = 'open' AND team_id = @teamID
   `)
 
+  const insertSession = db.prepare(`
+    INSERT INTO session (id, user_id, created_at, expires_at)
+    VALUES (@id, @userID, @createdAt, @expiresAt)
+  `)
+
+  const selectSessionUser = db.prepare(`
+    SELECT
+      user.id,
+      user.name,
+      user.login
+    FROM user
+    JOIN session ON session.user_id = user.id
+    WHERE session.id = @sessionID AND session.expires_at > @now
+  `)
+
+  const deleteSession = db.prepare("DELETE FROM session WHERE id = @id")
+
   return {
     /**
      * @param name
@@ -113,6 +140,10 @@ function prepareOperations(db) {
      * @param id
      */
     getUser: (args) => selectUser.get(args),
+    /**
+     * @param login
+     */
+    findRegisteredUser: (args) => selectRegisteredUser.get(args),
     /**
      * @param teamID
      * @param title
@@ -184,6 +215,30 @@ function prepareOperations(db) {
      * @returns {Number?}
      */
     completeTask: createCompleteTaskTransaction(db),
+    /**
+     * @param id
+     * @param userID
+     */
+    addSession: (args) => {
+      const createdAt = new Date()
+      const expiresAt = new Date(createdAt.getTime() + 7 * 24 * 60 * 60 * 1000)
+
+      insertSession.run({
+        ...args,
+        createdAt: createdAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+      })
+
+      return { id: args.id, maxAge: expiresAt.getTime() - createdAt.getTime() }
+    },
+    /**
+     * @param sessionID
+     */
+    getSessionUser: (args) => selectSessionUser.get({ ...args, now: currentDateISO() }),
+    /**
+     * @param id
+     */
+    removeSession: (args) => deleteSession.run(args),
   }
 }
 

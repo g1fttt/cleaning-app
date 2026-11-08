@@ -101,13 +101,13 @@
 **Готово, когда:** после удаления `.db` и перезапуска схема создаётся заново, seed отрабатывает.
 
 ### Этап 3. Аккаунты
-- [ ] `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`
-- [ ] Хэширование паролей
+- [x] `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`
+- [x] Хэширование паролей
 - [ ] Ограничение частоты запросов на `login`/`register` (`express-rate-limit`, несколько строк), иначе пароли подбирают перебором
-- [ ] Сессии: таблица `session` со случайным id (`crypto.randomBytes`) и сроком жизни; cookie `httpOnly`, `sameSite=lax`
-- [ ] Middleware `requireAuth`, который кладёт пользователя в `req.user`
-- [ ] Единый обработчик ошибок и один формат ответа об ошибке
-- [ ] Валидация входных данных (вручную или через `zod`)
+- [x] Сессии: таблица `session` со случайным id (`crypto.randomBytes`) и сроком жизни; cookie `httpOnly`, `sameSite=lax`
+- [x] Middleware `requireAuth`, который кладёт пользователя в `req.user`
+- [x] Единый обработчик ошибок и один формат ответа об ошибке
+- [x] Валидация входных данных (вручную или через `zod`)
 - [ ] Фронт: страницы Login/Register, store `auth`, обёртка над `fetch` (`credentials: 'include'`, разбор ошибок)
 - [ ] Фронт: `router.beforeEach`-guard для закрытых страниц
 

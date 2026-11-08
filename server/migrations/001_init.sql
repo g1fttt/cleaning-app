@@ -75,3 +75,12 @@ CREATE TABLE contribution (
   FOREIGN KEY (task_id) REFERENCES task (id) ON DELETE RESTRICT,
   FOREIGN KEY (raid_id) REFERENCES raid (id)
 ) STRICT;
+
+CREATE TABLE session (
+  id          TEXT              PRIMARY KEY,
+  user_id     INTEGER NOT NULL,
+  created_at  TEXT    NOT NULL,
+  expires_at  TEXT    NOT NULL,
+
+  FOREIGN KEY (user_id) REFERENCES user (id) ON DELETE CASCADE
+) STRICT;
