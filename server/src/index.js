@@ -17,15 +17,7 @@ const app = createExpressWithApiLimiter({
 app.get("/api/me", auth.requireAuth, api.meHandler)
 app.get("/api/health", api.healthHandler)
 
-const authLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: 5,
-  standardHeaders: true,
-})
-
-app.post("/api/auth/register", authLimiter, auth.registerHandler)
-app.post("/api/auth/login", authLimiter, auth.loginHandler)
-app.post("/api/auth/logout", authLimiter, auth.logoutHandler)
+app.use("/api/auth", auth.router)
 
 app.use(errorHandler)
 

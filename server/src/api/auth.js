@@ -1,6 +1,8 @@
 import { global } from "../app.js"
 
 import bcrypt from "bcrypt"
+import express from "express"
+import rateLimit from "express-rate-limit"
 import zod from "zod"
 
 import crypto from "node:crypto"
@@ -20,12 +22,23 @@ const LoginRouteSchema = zod.object({
   password: PasswordSchema,
 })
 
-export async function registerHandler(req, res) {
+const authLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+})
+
+export const router = express.Router()
+router.post("/register", authLimiter, registerHandler)
+router.post("/login", authLimiter, loginHandler)
+router.post("/logout", authLimiter, logoutHandler)
+
+async function registerHandler(req, res) {
   const { name, login, password } = await RegisterRouteSchema.parseAsync(req.body)
 
   global.db.addUser({ name, login, passwordHash: await hashPassword(password) })
 
-  return res.status(200).send()
+  return res.status(201).send()
 }
 
 const sessionCookieName = "session"
@@ -36,23 +49,7 @@ const sessionCookieOpts = {
   secure: global.isInProduction,
 }
 
-export async function requireAuth(req, res, next) {
-  const sessionID = req.cookies[sessionCookieName]
-  if (!sessionID) {
-    return res.status(401).send({ message: "No active session was found" })
-  }
-
-  const user = global.db.getSessionUser({ sessionID })
-  if (!user) {
-    return res.status(401).send({ message: "Invalid session" })
-  }
-
-  req.user = user
-
-  next()
-}
-
-export async function loginHandler(req, res) {
+async function loginHandler(req, res) {
   const { login, password } = await LoginRouteSchema.parseAsync(req.body)
 
   const user = global.db.findRegisteredUser({ login })
@@ -96,4 +93,20 @@ async function comparePasswordWithHash(password, hash) {
 
 async function hashPassword(password) {
   return await bcrypt.hash(password, 10)
+}
+
+export async function requireAuth(req, res, next) {
+  const sessionID = req.cookies[sessionCookieName]
+  if (!sessionID) {
+    return res.status(401).send({ message: "No active session was found" })
+  }
+
+  const user = global.db.getSessionUser({ sessionID })
+  if (!user) {
+    return res.status(401).send({ message: "Invalid session" })
+  }
+
+  req.user = user
+
+  next()
 }
