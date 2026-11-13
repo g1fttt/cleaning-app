@@ -5,19 +5,39 @@ import Database from "better-sqlite3"
 import path from "node:path"
 import fs from "node:fs"
 
-export function createDatabase(dbPath, opts) {
-  // TODO: Sequential application of migrations
-  const root = path.resolve("./")
-  const migration = fs.readFileSync(`${root}/migrations/001_init.sql`, "utf8")
-  const db = new Database(dbPath, opts).exec(migration)
+export function createDatabase(dest, opts) {
+  const root = path.resolve(import.meta.dirname, "../")
+  const db = new Database(dest === ":memory:" ? dest : `${root}/${dest}`, opts)
 
   db.pragma("foreign_keys = ON")
   db.pragma("journal_mode = WAL")
+
+  applyMigrations(root, db)
 
   return {
     ...prepareOperations(db),
     close: () => db.close(),
   }
+}
+
+function applyMigrations(root, db) {
+  const baseVersion = db.pragma("user_version", { simple: true })
+  const migrations = `${root}/migrations/`
+
+  fs.readdirSync(migrations)
+    .map((m) => {
+      return {
+        fullPath: path.join(migrations, m),
+        version: m.match(/^(\d+)_.+\.sql$/)?.at(1),
+      }
+    })
+    .filter((m) => m.version !== null && m.version > baseVersion)
+    .toSorted((a, b) => a.version - b.version)
+    .forEach((m) => {
+      const migrationContent = fs.readFileSync(m.fullPath, "utf8")
+      const migration = db.transaction(() => db.exec(migrationContent))
+      migration()
+    })
 }
 
 function prepareOperations(db) {
@@ -294,11 +314,8 @@ function createCompleteTaskTransaction(db) {
     })
 
     // Unable to mark task as `done`.
-    //
-    // No task was satisfied by `markTaskDone` statement: forgot to claim it?
     if (markTaskDoneResult.changes === 0) {
-      // TODO: Human-readable errors
-      throw null
+      throw "No task was satisfied: forgot to claim it?"
     }
 
     const selectRaidIDResult = selectRaidID.get({ taskID: args.id })

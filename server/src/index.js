@@ -24,7 +24,7 @@ const LoginRouteSchema = zod.object({
   password: PasswordSchema,
 })
 
-const db = createDatabase(":memory:")
+const db = createDatabase(isInProduction ? "database.db" : ":memory:")
 const app = express()
 
 app.use(express.json())
@@ -105,6 +105,15 @@ app.post("/api/auth/logout", async (req, res) => {
   return res.status(204).send()
 })
 
+function sqliteErrorToMessage(err) {
+  switch (err.code) {
+    case "SQLITE_CONSTRAINT_UNIQUE":
+      return "Already registered/added"
+    default:
+      return null
+  }
+}
+
 app.use((err, _req, res, _next) => {
   if (err instanceof zod.ZodError) {
     const tree = zod.treeifyError(err)
@@ -114,20 +123,16 @@ app.use((err, _req, res, _next) => {
       data: tree.properties,
     })
   } else if (err instanceof SqliteError) {
-    const sqliteErrorToMessage = (err) => {
-      switch (err.code) {
-        case "SQLITE_CONSTRAINT_UNIQUE":
-          return "Already registered/added"
-      }
+    const message = sqliteErrorToMessage(err)
+    if (message) {
+      return res.status(409).send({ message })
     }
-
-    return res.status(409).send({ message: sqliteErrorToMessage(err) })
-  } else {
-    console.error(err)
-
-    // Unknown error happened
-    return res.status(500).send()
   }
+
+  console.error(err)
+
+  // Unknown error happened
+  return res.status(500).send()
 })
 
 const port = process.env.PORT ?? 3000
