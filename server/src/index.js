@@ -1,15 +1,16 @@
 import * as auth from "./api/auth.js"
 import * as api from "./api/mod.js"
 
-import { SqliteError } from "better-sqlite3"
+import { MINUTE } from "./constants.js"
 
+import { SqliteError } from "better-sqlite3"
 import zod from "zod"
 import cookieParser from "cookie-parser"
 import rateLimit from "express-rate-limit"
 import express from "express"
 
 const app = createExpressWithApiLimiter({
-  windowMs: 60 * 1000,
+  windowMs: MINUTE,
   max: 100,
   standardHeaders: true,
 })

@@ -1,4 +1,5 @@
 import { global } from "../app.js"
+import { MINUTE } from "../constants.js"
 
 import bcrypt from "bcrypt"
 import express from "express"
@@ -23,7 +24,7 @@ const LoginRouteSchema = zod.object({
 })
 
 const authLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
+  windowMs: 10 * MINUTE,
   max: 10,
   standardHeaders: true,
 })
