@@ -56,6 +56,8 @@ function prepareOperations(db) {
     WHERE login = @login
   `)
 
+  const deleteExpiredSessions = db.prepare("DELETE FROM session WHERE expires_at <= @now")
+
   const insertTask = db.prepare(`
     INSERT INTO task (team_id, title, difficulty, category, created_by, created_at)
     VALUES (@teamID, @title, @difficulty, @category, @createdBy, @createdAt)
@@ -150,6 +152,12 @@ function prepareOperations(db) {
      * @param login
      */
     findRegisteredUser: (args) => selectRegisteredUser.get(args),
+    /**
+     * @returns {Number} changes
+     */
+    removeExpiredSessions: () => {
+      return deleteExpiredSessions.run({ now: currentDateISO() }).changes
+    },
     /**
      * @param teamID
      * @param title

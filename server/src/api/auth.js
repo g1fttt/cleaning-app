@@ -59,6 +59,8 @@ async function loginHandler(req, res) {
     return res.status(401).send({ message: "Invalid login or password" })
   }
 
+  global.db.removeExpiredSessions()
+
   const session = global.db.addSession({
     id: crypto.randomBytes(32).toString("base64url"),
     userID: user.id,
@@ -103,6 +105,8 @@ export async function requireAuth(req, res, next) {
 
   const user = global.db.getSessionUser({ sessionID })
   if (!user) {
+    res.clearCookie(sessionCookieName, sessionCookieOpts)
+
     return res.status(401).send({ message: "Invalid session" })
   }
 
