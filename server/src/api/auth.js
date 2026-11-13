@@ -5,11 +5,12 @@ import zod from "zod"
 
 import crypto from "node:crypto"
 
-const LoginSchema = zod.string().min(1)
-const PasswordSchema = zod.string().min(1).max(32)
+const NonEmptyString = zod.string().trim().min(1)
+const LoginSchema = NonEmptyString.max(32).toLowerCase()
+const PasswordSchema = NonEmptyString.max(48)
 
 const RegisterRouteSchema = zod.object({
-  name: zod.string().max(64),
+  name: NonEmptyString.max(64),
   login: LoginSchema,
   password: PasswordSchema.min(8),
 })
