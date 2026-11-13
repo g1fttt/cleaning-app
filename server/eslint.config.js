@@ -7,6 +7,14 @@ export default defineConfig([
   {
     name: "app/files-to-lint",
     files: ["**/*.{js,mjs}"],
+    rules: {
+      "no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+        },
+      ],
+    },
   },
 
   globalIgnores(["**/dist/**", "**/dist-ssr/**", "**/coverage/**"]),
