@@ -1,4 +1,4 @@
-import { Roles } from "./constants.js"
+import { DAY, Roles } from "./constants.js"
 
 import Database from "better-sqlite3"
 
@@ -235,8 +235,7 @@ function prepareOperations(db) {
      */
     addSession: (args) => {
       const createdAt = new Date()
-      const sevenDaysMs = 7 * (24 * 60 * (60 * 1000))
-      const expiresAt = new Date(createdAt.getTime() + sevenDaysMs)
+      const expiresAt = new Date(createdAt.getTime() + 7 * DAY)
 
       insertSession.run({
         ...args,
