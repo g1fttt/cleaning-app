@@ -46,16 +46,6 @@ function prepareOperations(db) {
     VALUES (@name, @login, @passwordHash, @createdAt)
   `)
 
-  const selectUser = db.prepare(`
-    SELECT
-      name,
-      login,
-      password_hash AS passwordHash,
-      created_at AS createdAt
-    FROM user
-    WHERE id = @id
-  `)
-
   const selectRegisteredUser = db.prepare(`
     SELECT
       id,
@@ -157,10 +147,6 @@ function prepareOperations(db) {
       return insertUser.run({ ...args, createdAt: currentDateISO() }).lastInsertRowid
     },
     /**
-     * @param id
-     */
-    getUser: (args) => selectUser.get(args),
-    /**
      * @param login
      */
     findRegisteredUser: (args) => selectRegisteredUser.get(args),
@@ -241,7 +227,8 @@ function prepareOperations(db) {
      */
     addSession: (args) => {
       const createdAt = new Date()
-      const expiresAt = new Date(createdAt.getTime() + 7 * 24 * 60 * 60 * 1000)
+      const sevenDaysMs = 7 * (24 * 60 * (60 * 1000))
+      const expiresAt = new Date(createdAt.getTime() + sevenDaysMs)
 
       insertSession.run({
         ...args,
@@ -251,8 +238,15 @@ function prepareOperations(db) {
 
       return { id: args.id, maxAge: expiresAt.getTime() - createdAt.getTime() }
     },
+    // TODO: More typedefs
     /**
+     * @typedef {Object} User
+     * @property {Number} id
+     * @property {string} name
+     * @property {string} login
+     *
      * @param sessionID
+     * @returns {User}
      */
     getSessionUser: (args) => selectSessionUser.get({ ...args, now: currentDateISO() }),
     /**

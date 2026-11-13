@@ -12,9 +12,13 @@ test("Users", (t) => {
   const userID = db.addUser(testUser)
   t.assert.strictEqual(userID, 1)
 
-  const user = db.getUser({ id: userID })
+  const user = db.findRegisteredUser({ login: testUser.login })
   // NOTE: Skipping `createdAt` field
-  t.assert.partialDeepStrictEqual(user, testUser)
+  t.assert.partialDeepStrictEqual(user, {
+    id: userID,
+    name: testUser.name,
+    passwordHash: testUser.passwordHash,
+  })
 })
 
 test("Teams", (t) => {
