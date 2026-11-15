@@ -122,8 +122,8 @@ function prepareOperations(db) {
   `)
 
   const insertSession = db.prepare(`
-    INSERT INTO session (id, user_id, created_at, expires_at)
-    VALUES (@id, @userID, @createdAt, @expiresAt)
+    INSERT INTO session (id_hash, user_id, created_at, expires_at)
+    VALUES (@idHash, @userID, @createdAt, @expiresAt)
   `)
 
   const selectSessionUser = db.prepare(`
@@ -133,10 +133,10 @@ function prepareOperations(db) {
       user.login
     FROM user
     JOIN session ON session.user_id = user.id
-    WHERE session.id = @sessionID AND session.expires_at > @now
+    WHERE session.id_hash = @idHash AND session.expires_at > @now
   `)
 
-  const deleteSession = db.prepare("DELETE FROM session WHERE id = @id")
+  const deleteSession = db.prepare("DELETE FROM session WHERE id_hash = @idHash")
 
   return {
     /**
@@ -230,7 +230,7 @@ function prepareOperations(db) {
      */
     completeTask: createCompleteTaskTransaction(db),
     /**
-     * @param id
+     * @param idHash
      * @param userID
      */
     addSession: (args) => {
@@ -243,7 +243,7 @@ function prepareOperations(db) {
         expiresAt: expiresAt.toISOString(),
       })
 
-      return { id: args.id, maxAge: expiresAt.getTime() - createdAt.getTime() }
+      return { maxAge: expiresAt.getTime() - createdAt.getTime() }
     },
     // TODO: More typedefs
     /**
@@ -252,12 +252,12 @@ function prepareOperations(db) {
      * @property {string} name
      * @property {string} login
      *
-     * @param sessionID
+     * @param idHash
      * @returns {User}
      */
     getSessionUser: (args) => selectSessionUser.get({ ...args, now: currentDateISO() }),
     /**
-     * @param id
+     * @param idHash
      */
     removeSession: (args) => deleteSession.run(args),
   }

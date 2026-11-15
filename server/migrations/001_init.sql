@@ -77,7 +77,7 @@ CREATE TABLE contribution (
 ) STRICT;
 
 CREATE TABLE session (
-  id          TEXT              PRIMARY KEY,
+  id_hash     TEXT              PRIMARY KEY,
   user_id     INTEGER NOT NULL,
   created_at  TEXT    NOT NULL,
   expires_at  TEXT    NOT NULL,

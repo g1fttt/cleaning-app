@@ -37,7 +37,7 @@ router.post("/logout", authLimiter, logoutHandler)
 async function registerHandler(req, res) {
   const { name, login, password } = await RegisterRouteSchema.parseAsync(req.body)
 
-  global.db.addUser({ name, login, passwordHash: await hashPassword(password) })
+  global.db.addUser({ name, login, passwordHash: await hashString(password) })
 
   return res.status(201).send()
 }
@@ -54,7 +54,7 @@ async function loginHandler(req, res) {
   const { login, password } = await LoginRouteSchema.parseAsync(req.body)
 
   const user = global.db.findRegisteredUser({ login })
-  const isPasswordCorrect = await comparePasswordWithHash(password, user?.passwordHash)
+  const isPasswordCorrect = await compareStringWithHash(password, user?.passwordHash)
 
   if (!user || !isPasswordCorrect) {
     return res.status(401).send({ message: "Invalid login or password" })
@@ -62,12 +62,12 @@ async function loginHandler(req, res) {
 
   global.db.removeExpiredSessions()
 
-  const session = global.db.addSession({
-    id: crypto.randomBytes(32).toString("base64url"),
-    userID: user.id,
-  })
+  const rawToken = crypto.randomBytes(32).toString("hex")
+  const idHash = crypto.createHash("sha256").update(rawToken).digest("hex")
 
-  res.cookie(sessionCookieName, session.id, {
+  const session = global.db.addSession({ idHash, userID: user.id })
+
+  res.cookie(sessionCookieName, rawToken, {
     ...sessionCookieOpts,
     maxAge: session.maxAge,
   })
@@ -76,35 +76,24 @@ async function loginHandler(req, res) {
 }
 
 export async function logoutHandler(req, res) {
-  const sessionID = req.cookies[sessionCookieName]
-  if (!sessionID) {
+  const idHash = hashToken(req.cookies[sessionCookieName])
+  if (!idHash) {
     return res.status(204).send()
   }
 
-  global.db.removeSession({ id: sessionID })
+  global.db.removeSession({ idHash })
   res.clearCookie(sessionCookieName, sessionCookieOpts)
 
   return res.status(204).send()
 }
 
-async function comparePasswordWithHash(password, hash) {
-  if (!password || !hash) {
-    return false
-  }
-  return await bcrypt.compare(password, hash)
-}
-
-async function hashPassword(password) {
-  return await bcrypt.hash(password, 10)
-}
-
 export async function requireAuth(req, res, next) {
-  const sessionID = req.cookies[sessionCookieName]
-  if (!sessionID) {
+  const idHash = hashToken(req.cookies[sessionCookieName])
+  if (!idHash) {
     return res.status(401).send({ message: "No active session was found" })
   }
 
-  const user = global.db.getSessionUser({ sessionID })
+  const user = global.db.getSessionUser({ idHash })
   if (!user) {
     res.clearCookie(sessionCookieName, sessionCookieOpts)
 
@@ -114,4 +103,22 @@ export async function requireAuth(req, res, next) {
   req.user = user
 
   next()
+}
+
+function hashToken(token) {
+  if (!token) {
+    return null
+  }
+  return crypto.createHash("sha256").update(token).digest("hex")
+}
+
+async function compareStringWithHash(str, hash) {
+  if (!str || !hash) {
+    return false
+  }
+  return await bcrypt.compare(str, hash)
+}
+
+async function hashString(str) {
+  return await bcrypt.hash(str, 10)
 }
