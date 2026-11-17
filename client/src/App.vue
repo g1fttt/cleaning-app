@@ -1,17 +1,16 @@
-<script setup>
-import { onMounted, ref } from "vue"
-
-const health = ref()
-
-onMounted(() => {
-  fetch("/api/health").then(async (res) => {
-    health.value = await res.json()
-  })
-})
-</script>
+<script setup></script>
 
 <template>
-  <p v-if="health">{{ health.status }}</p>
+  <header>
+    <nav>
+      <RouterLink to="/">Home</RouterLink> |
+      <RouterLink to="/login">Login</RouterLink>
+    </nav>
+  </header>
+
+  <main>
+    <RouterView />
+  </main>
 </template>
 
 <style scoped></style>
