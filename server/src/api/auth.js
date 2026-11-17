@@ -1,4 +1,4 @@
-import { global } from "../app.js"
+import { global } from "../global.js"
 import { MINUTE } from "../constants.js"
 
 import bcrypt from "bcrypt"

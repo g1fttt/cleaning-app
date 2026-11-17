@@ -1,8 +1,69 @@
-import { createDatabase } from "./database.js"
+import * as auth from "./api/auth.js"
+import * as api from "./api/mod.js"
 
-const isInProduction = process.env.NODE_ENV === "production"
+import { MINUTE } from "./constants.js"
 
-export const global = {
-  db: createDatabase(isInProduction ? "database.db" : ":memory:"),
-  isInProduction,
+import { SqliteError } from "better-sqlite3"
+import zod from "zod"
+import cors from "cors"
+import cookieParser from "cookie-parser"
+import rateLimit from "express-rate-limit"
+import express from "express"
+
+export default function createExpressApp() {
+  const ex = express()
+  ex.use(express.json())
+  ex.use(cookieParser())
+  ex.use(
+    cors({
+      origin: process.env.FRONTEND_URL,
+      credentials: true,
+    }),
+  )
+  ex.use(
+    rateLimit({
+      windowMs: MINUTE,
+      max: 100,
+      standardHeaders: true,
+    }),
+  )
+
+  ex.get("/api/me", auth.requireAuth, api.meHandler)
+  ex.get("/api/health", api.healthHandler)
+
+  ex.use("/api/auth", auth.router)
+
+  ex.use(errorHandler)
+
+  function errorHandler(err, _req, res, _next) {
+    if (err instanceof zod.ZodError) {
+      const tree = zod.treeifyError(err)
+
+      return res.status(400).send({
+        message: "Failed to parse input",
+        data: tree.properties,
+      })
+    } else if (err instanceof SqliteError) {
+      const message = sqliteErrorToMessage(err)
+      if (message) {
+        return res.status(409).send({ message })
+      }
+    }
+
+    console.error(err)
+
+    // Unknown error happened
+    return res.status(500).send()
+  }
+
+  function sqliteErrorToMessage(err) {
+    switch (err.code) {
+      case "SQLITE_CONSTRAINT_UNIQUE":
+        return "Already registered/added"
+      default:
+        return null
+    }
+  }
+
+  return ex
 }
