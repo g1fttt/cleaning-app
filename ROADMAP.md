@@ -103,7 +103,7 @@
 ### Этап 3. Аккаунты
 - [x] `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`
 - [x] Хэширование паролей
-- [ ] Ограничение частоты запросов на `login`/`register` (`express-rate-limit`, несколько строк), иначе пароли подбирают перебором
+- [x] Ограничение частоты запросов на `login`/`register` (`express-rate-limit`, несколько строк), иначе пароли подбирают перебором
 - [x] Сессии: таблица `session` со случайным id (`crypto.randomBytes`) и сроком жизни; cookie `httpOnly`, `sameSite=lax`
 - [x] Middleware `requireAuth`, который кладёт пользователя в `req.user`
 - [x] Единый обработчик ошибок и один формат ответа об ошибке
