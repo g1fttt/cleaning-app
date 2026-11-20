@@ -30,7 +30,7 @@ describe("Database", () => {
     const teamID = db.addTeam({ ...testTeam, userID })
     t.assert.strictEqual(teamID, 1)
 
-    const team = db.getTeam({ id: teamID })
+    const team = db.getTeam({ id: teamID, userID })
     t.assert.partialDeepStrictEqual(team, { ...testTeam, maxClaimedTasks: 3 })
   })
 

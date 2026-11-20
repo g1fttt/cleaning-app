@@ -94,13 +94,39 @@ function prepareOperations(db) {
     WHERE id = @id AND team_id = @teamID
   `)
 
-  const selectTeam = db.prepare(`
+  const getTeam = db.prepare(`
     SELECT
       name,
       invite_code AS inviteCode,
       max_claimed_tasks AS maxClaimedTasks
     FROM team
+    JOIN  team_user ON team_user.team_id = @id
+    WHERE team_user.user_id = @userID
+  `)
+
+  const getTeams = db.prepare(`
+    SELECT
+      name,
+      invite_code AS inviteCode,
+      max_claimed_tasks AS maxClaimedTasks
+    FROM team
+    JOIN  team_user ON team_user.team_id = team.id
+    WHERE team_user.user_id = @userID
+  `)
+
+  const deleteTeam = db.prepare(`
+    DELETE FROM team
     WHERE id = @id
+      AND id IN (
+        SELECT team_id
+        FROM team_user
+        WHERE user_id = @userID AND role = 'admin'
+      );
+  `)
+
+  const joinTeam = db.prepare(`
+    INSERT INTO team_user (team_id, user_id, role)
+    VALUES (@teamID, @userID, @role)
   `)
 
   const claimTask = db.prepare(`
@@ -201,8 +227,26 @@ function prepareOperations(db) {
      * @param userID
      * @returns {Number}
      */
-    addTeam: createAddTeamTransaction(db),
-    getTeam: (args) => selectTeam.get(args),
+    addTeam: createAddTeamTransaction(db, joinTeam),
+    /**
+     * @param userID
+     * @param inviteCode
+     */
+    joinTeamViaInviteCode: createJoinTeamViaInviteCodeTransaction(db, joinTeam),
+    /**
+     * @param id
+     * @param userID
+     */
+    getTeam: (args) => getTeam.get(args),
+    /**
+     * @param userID
+     */
+    getTeams: (args) => getTeams.all(args),
+    /**
+     * @param id
+     * @param userID
+     */
+    deleteTeam: (args) => deleteTeam.run(args),
     /**
      * @param id
      * @param assigneeID
@@ -263,27 +307,29 @@ function prepareOperations(db) {
   }
 }
 
-function createAddTeamTransaction(db) {
-  const insertTeam = db.prepare(`
+function createAddTeamTransaction(db, joinTeam) {
+  const createTeam = db.prepare(`
     INSERT INTO team (name, invite_code)
     VALUES (@name, @inviteCode)
   `)
 
-  const insertTeamUser = db.prepare(`
-    INSERT INTO team_user (team_id, user_id, role)
-    VALUES (@teamID, @userID, @role)
-  `)
+  return db.transaction((args) => {
+    const createTeamResult = createTeam.run(args)
+    const teamID = createTeamResult.lastInsertRowid
+
+    joinTeam.run({ teamID, userID: args.userID, role: Roles.Admin })
+
+    return teamID
+  })
+}
+
+function createJoinTeamViaInviteCodeTransaction(db, joinTeam) {
+  const findTeamByInviteCode = db.prepare("SElECT id FROM team WHERE invite_code = @inviteCode")
 
   return db.transaction((args) => {
-    const insertTeamResult = insertTeam.run(args)
+    const teamID = findTeamByInviteCode.get(args)
 
-    insertTeamUser.run({
-      teamID: insertTeamResult.lastInsertRowid,
-      userID: args.userID,
-      role: Roles.Admin,
-    })
-
-    return insertTeamResult.lastInsertRowid
+    joinTeam.run({ teamID, userID: args.userID, role: Roles.Member })
   })
 }
 

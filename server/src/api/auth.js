@@ -1,5 +1,6 @@
 import { global } from "../global.js"
 import { MINUTE } from "../constants.js"
+import { NameSchema, NonEmptyStringSchema } from "./mod.js"
 
 import bcrypt from "bcrypt"
 import express from "express"
@@ -8,12 +9,11 @@ import zod from "zod"
 
 import crypto from "node:crypto"
 
-const NonEmptyString = zod.string().trim().min(1)
-const LoginSchema = NonEmptyString.max(32).toLowerCase()
-const PasswordSchema = NonEmptyString.max(48)
+const LoginSchema = NonEmptyStringSchema.max(32).toLowerCase()
+const PasswordSchema = NonEmptyStringSchema.max(48)
 
 const RegisterRouteSchema = zod.object({
-  name: NonEmptyString.max(64),
+  name: NameSchema,
   login: LoginSchema,
   password: PasswordSchema.min(8),
 })
