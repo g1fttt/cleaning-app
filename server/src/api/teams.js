@@ -20,7 +20,7 @@ const JoinRouteSchema = zod.object({
 export const router = express.Router()
 router.post("/create", auth.requireAuth, createTeam)
 router.post("/:id/delete", auth.requireAuth, deleteTeam)
-router.get("/join", auth.requireAuth, joinTeam)
+router.post("/join", auth.requireAuth, joinTeam)
 router.get("{/:id}", auth.requireAuth, getTeam)
 router.get("/:id/members", auth.requireAuth, getTeamMembers)
 
