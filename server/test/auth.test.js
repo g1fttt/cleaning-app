@@ -1,48 +1,22 @@
-import createExpressApp from "../src/app.js"
+import { constructMakeRequest, runServer, stopServer } from "../helpers/tests.js"
 
 import { test, describe, before, after } from "node:test"
-import { once } from "node:events"
-import { promisify } from "node:util"
 
 describe("Auth", () => {
-  let server
-  let baseURL
+  let serverInfo
+  let makeRequest
 
   before(async () => {
-    server = createExpressApp().listen(0)
-    await once(server, "listening")
-
-    const { port } = server.address()
-    baseURL = `http://127.0.0.1:${port}`
+    serverInfo = await runServer()
+    makeRequest = constructMakeRequest(serverInfo.baseURL)
   })
+  after(async () => await stopServer(serverInfo.server))
 
-  after(async () => {
-    if (server) {
-      const close = promisify(server.close.bind(server))()
-      server.closeAllConnections()
-      await close
-    }
-  })
-
-  async function makeRequest(path, method, body) {
-    const res = await fetch(baseURL + path, {
-      method: method,
-      body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json" },
-    })
-
-    let j = {}
-
-    try {
-      j = await res.json()
-    } catch {}
-
-    return { res, j }
-  }
+  const testUser = { name: "g1fttt", login: "podarunok", password: "123abcdef_" }
 
   test("Log in as unknown user", async (t) => {
     const { res } = await makeRequest("/api/auth/login", "POST", {
-      login: "g1fto4ek",
+      login: "whoami_huh",
       password: "hello_world",
     })
 
@@ -50,29 +24,23 @@ describe("Auth", () => {
     t.assert.strictEqual(res.status, 401)
   })
 
-  test("Register and log in", (t) => {
-    t.test("Register", async (t) => {
-      const { res } = await makeRequest("/api/auth/register", "POST", {
-        name: "g1fttt",
-        login: "podarunok",
-        password: "123abcdef_",
-      })
+  test("Register", async (t) => {
+    const { res } = await makeRequest("/api/auth/register", "POST", testUser)
 
-      t.assert.strictEqual(res.status, 201)
+    t.assert.strictEqual(res.status, 201)
+  })
+
+  test("Log in", async (t) => {
+    const { res, data } = await makeRequest("/api/auth/login", "POST", {
+      login: testUser.login,
+      password: testUser.password,
     })
 
-    t.test("Log in", async (t) => {
-      const { res, j } = await makeRequest("/api/auth/login", "POST", {
-        login: "podarunok",
-        password: "123abcdef_",
-      })
-
-      t.assert.strictEqual(res.status, 200)
-      t.assert.partialDeepStrictEqual(j, {
-        id: 1,
-        login: "podarunok",
-        name: "g1fttt",
-      })
+    t.assert.strictEqual(res.status, 200)
+    t.assert.partialDeepStrictEqual(data, {
+      id: 1,
+      login: testUser.login,
+      name: testUser.name,
     })
   })
 })

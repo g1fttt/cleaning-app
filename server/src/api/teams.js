@@ -19,9 +19,10 @@ const JoinRouteSchema = zod.object({
 
 export const router = express.Router()
 router.post("/create", auth.requireAuth, createTeam)
-router.post("/delete/:id", auth.requireAuth, deleteTeam)
+router.post("/:id/delete", auth.requireAuth, deleteTeam)
 router.get("/join", auth.requireAuth, joinTeam)
 router.get("{/:id}", auth.requireAuth, getTeam)
+router.get("/:id/members", auth.requireAuth, getTeamMembers)
 
 async function createTeam(req, res) {
   const { name } = await CreateRouteSchema.parseAsync(req.body)
@@ -32,7 +33,7 @@ async function createTeam(req, res) {
 
   global.db.addTeam({ name, inviteCode, userID: req.user.id })
 
-  return res.status(201).send()
+  return res.status(201).send({ inviteCode })
 }
 
 function deleteTeam(req, res) {
@@ -65,4 +66,10 @@ async function joinTeam(req, res) {
   global.db.joinTeamViaInviteCode({ userID: req.user.id, inviteCode })
 
   return res.status(200).send()
+}
+
+function getTeamMembers(req, res) {
+  const members = global.db.getTeamMembers({ id: req.params.id, userID: req.user.id })
+
+  return res.status(200).send(members)
 }

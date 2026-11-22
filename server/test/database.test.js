@@ -3,10 +3,10 @@ import { createDatabase } from "../src/database.js"
 
 import { describe, test } from "node:test"
 
-const testUser = { name: "g1fttt", login: "podarunok", passwordHash: "123abc" }
-const testTeam = { name: "Household nr. 5", inviteCode: "ABCDEFG" }
-
 describe("Database", () => {
+  const testUser = { name: "g1fttt", login: "podarunok", passwordHash: "123abc" }
+  const testTeam = { name: "Household nr. 5", inviteCode: "ABCDEFG" }
+
   test("Users", (t) => {
     const db = createDatabase(":memory:")
 

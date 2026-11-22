@@ -125,6 +125,11 @@ function prepareOperations(db) {
      * @param id
      * @param userID
      */
+    getTeamMembers: (args) => st.getTeamMembers.all(args),
+    /**
+     * @param id
+     * @param userID
+     */
     deleteTeam: (args) => st.deleteTeam.run(args),
     /**
      * @param id
@@ -233,9 +238,10 @@ function prepareStatements(db) {
 
   const getTeam = db.prepare(`
     SELECT
-      name,
-      invite_code AS inviteCode,
-      max_claimed_tasks AS maxClaimedTasks
+      team.id,
+      team.name,
+      team.invite_code AS inviteCode,
+      team.max_claimed_tasks AS maxClaimedTasks
     FROM team
     JOIN  team_user ON team_user.team_id = @id
     WHERE team_user.user_id = @userID
@@ -243,21 +249,32 @@ function prepareStatements(db) {
 
   const getTeams = db.prepare(`
     SELECT
-      name,
-      invite_code AS inviteCode,
-      max_claimed_tasks AS maxClaimedTasks
+      team.id,
+      team.name,
+      team.invite_code AS inviteCode,
+      team.max_claimed_tasks AS maxClaimedTasks
     FROM team
     JOIN  team_user ON team_user.team_id = team.id
     WHERE team_user.user_id = @userID
   `)
 
+  const getTeamMembers = db.prepare(`
+    SELECT
+      team_user.role,
+      user.id,
+      user.name
+    FROM user
+    JOIN  team_user ON team_user.team_id = @id
+    WHERE team_user.user_id = @userID
+  `)
+
   const deleteTeam = db.prepare(`
     DELETE FROM team
-    WHERE id = @id
-      AND id IN (
-        SELECT team_id
+    WHERE team.id = @id
+      AND team.id IN (
+        SELECT team_user.team_id
         FROM team_user
-        WHERE user_id = @userID AND role = 'admin'
+        WHERE team_user.user_id = @userID AND team_user.role = 'admin'
       );
   `)
 
@@ -311,6 +328,7 @@ function prepareStatements(db) {
     getRaid,
     getTeam,
     getTeams,
+    getTeamMembers,
     deleteTeam,
     joinTeam,
     claimTask,
