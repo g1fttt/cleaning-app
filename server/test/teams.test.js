@@ -4,28 +4,61 @@ import { Roles } from "../src/constants.js"
 import { test, describe, before, after } from "node:test"
 
 describe("Teams", () => {
+  const firstUser = { name: "g1fttt", login: "podarunok", password: "123abcdef_" }
+  const secondUser = {
+    name: "rand0m",
+    login: "random",
+    password: "what_kind_of_password_do_you_want",
+  }
+
   let serverInfo
   let makeRequest
+
+  async function loginAs(user) {
+    return await makeRequest("/api/auth/login", "POST", {
+      login: user.login,
+      password: user.password,
+    })
+  }
 
   before(async () => {
     serverInfo = await runServer()
     makeRequest = constructMakeRequest(serverInfo.baseURL)
 
-    const login = "podarunok"
-    const password = "123abcdef_"
+    await makeRequest("/api/auth/register", "POST", firstUser)
+    await makeRequest("/api/auth/register", "POST", secondUser)
 
-    await makeRequest("/api/auth/register", "POST", { name: "g1fttt", login, password })
-    await makeRequest("/api/auth/login", "POST", { login, password })
+    await loginAs(firstUser)
   })
   after(async () => await stopServer(serverInfo.server))
 
-  test("Create", async (t) => {
-    const { res, data } = await makeRequest("/api/teams/create", "POST", { name: "Best team ever" })
+  test("Create and join", async (t) => {
+    let inviteCode
 
-    t.assert.strictEqual(res.status, 201)
-    t.assert.ok(data)
+    await t.test("Create", async (t) => {
+      const { res, data } = await makeRequest("/api/teams/create", "POST", {
+        name: "Best team ever",
+      })
 
-    t.diagnostic(`Created team invite code: ${data.inviteCode}`)
+      t.assert.strictEqual(res.status, 201)
+      t.assert.ok(data)
+
+      t.diagnostic(`Created team invite code: ${data.inviteCode}`)
+
+      inviteCode = data.inviteCode
+    })
+
+    await t.test("Join", async (t) => {
+      t.diagnostic(`Trying to join team with invite code: ${inviteCode}`)
+
+      await loginAs(secondUser)
+      {
+        const { res } = await makeRequest("/api/teams/join", "POST", { inviteCode })
+
+        t.assert.strictEqual(res.status, 200)
+      }
+      await loginAs(firstUser)
+    })
   })
 
   test("Team and members", async (t) => {
@@ -40,7 +73,10 @@ describe("Teams", () => {
       const { res, data } = await makeRequest("/api/teams/1/members")
 
       t.assert.strictEqual(res.status, 200)
-      t.assert.partialDeepStrictEqual(data, [{ id: 1, name: "g1fttt", role: Roles.Admin }])
+      t.assert.partialDeepStrictEqual(data, [
+        { id: 1, name: "g1fttt", role: Roles.Admin },
+        { id: 2, name: "rand0m", role: Roles.Member },
+      ])
     })
   })
 

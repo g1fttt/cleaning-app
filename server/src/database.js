@@ -243,8 +243,8 @@ function prepareStatements(db) {
       team.invite_code AS inviteCode,
       team.max_claimed_tasks AS maxClaimedTasks
     FROM team
-    JOIN  team_user ON team_user.team_id = @id
-    WHERE team_user.user_id = @userID
+    JOIN  team_user ON team_user.team_id = team.id
+    WHERE team.id = @id AND team_user.user_id = @userID
   `)
 
   const getTeams = db.prepare(`
@@ -264,8 +264,13 @@ function prepareStatements(db) {
       user.id,
       user.name
     FROM user
-    JOIN  team_user ON team_user.team_id = @id
-    WHERE team_user.user_id = @userID
+    JOIN  team_user ON team_user.user_id = user.id
+    WHERE team_user.team_id = @id
+      AND EXISTS (
+        SELECT 1
+        FROM team_user
+        WHERE team_id = @id AND user_id = @userID
+      )
   `)
 
   const deleteTeam = db.prepare(`
@@ -275,7 +280,7 @@ function prepareStatements(db) {
         SELECT team_user.team_id
         FROM team_user
         WHERE team_user.user_id = @userID AND team_user.role = 'admin'
-      );
+      )
   `)
 
   const joinTeam = db.prepare(`
@@ -358,12 +363,14 @@ function createAddTeamTransaction(db, joinTeam) {
 }
 
 function createJoinTeamViaInviteCodeTransaction(db, joinTeam) {
-  const findTeamByInviteCode = db.prepare("SElECT id FROM team WHERE invite_code = @inviteCode")
+  const findTeamByInviteCode = db.prepare("SELECT id FROM team WHERE invite_code = @inviteCode")
 
   return db.transaction((args) => {
-    const teamID = findTeamByInviteCode.get(args)
+    const { id: teamID } = findTeamByInviteCode.get(args)
 
     joinTeam.run({ teamID, userID: args.userID, role: Roles.Member })
+
+    return teamID
   })
 }
 

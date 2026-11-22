@@ -60,6 +60,7 @@ export default function createExpressApp() {
 
   function sqliteErrorToMessage(err) {
     switch (err.code) {
+      case "SQLITE_CONSTRAINT_PRIMARYKEY":
       case "SQLITE_CONSTRAINT_UNIQUE":
         return "Already registered/added"
       default:
