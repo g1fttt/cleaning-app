@@ -41,12 +41,151 @@ function applyMigrations(root, db) {
 }
 
 function prepareOperations(db) {
-  const insertUser = db.prepare(`
+  const st = prepareStatements(db)
+
+  return {
+    /**
+     * @param name
+     * @param login
+     * @param passwordHash
+     * @returns {Number}
+     */
+    addUser: (args) => {
+      return st.addUser.run({ ...args, createdAt: currentDateISO() }).lastInsertRowid
+    },
+    /**
+     * @param login
+     */
+    findRegisteredUser: (args) => st.findRegisteredUser.get(args),
+    /**
+     * @returns {Number} changes
+     */
+    deleteExpiredSessions: () => {
+      return st.deleteExpiredSessions.run({ now: currentDateISO() }).changes
+    },
+    /**
+     * @param teamID
+     * @param title
+     * @param difficulty
+     * @param createdBy
+     * @param category (optional)
+     * @returns {Number}
+     */
+    addTask: (args) => {
+      const result = st.addTask.run({
+        ...args,
+        category: args.category ?? null,
+        createdAt: currentDateISO(),
+      })
+
+      return result.lastInsertRowid
+    },
+    /**
+     * @param id
+     * @param teamID
+     */
+    getTask: (args) => st.getTask.get(args),
+    /**
+     * @param teamID
+     * @param bossKey
+     * @param deadline
+     * @returns {Number}
+     */
+    addRaid: (args) => {
+      // TODO: HP based on boss key, difficulty, team size, etc.
+      return st.addRaid.run({ ...args, maxHP: 100, startedAt: currentDateISO() }).lastInsertRowid
+    },
+    /**
+     * @param id
+     * @param teamID
+     */
+    getRaid: (args) => st.getRaid.get(args),
+    /**
+     * @param name
+     * @param inviteCode
+     * @param userID
+     * @returns {Number}
+     */
+    addTeam: createAddTeamTransaction(db, st.joinTeam),
+    /**
+     * @param userID
+     * @param inviteCode
+     */
+    joinTeamViaInviteCode: createJoinTeamViaInviteCodeTransaction(db, st.joinTeam),
+    /**
+     * @param id
+     * @param userID
+     */
+    getTeam: (args) => st.getTeam.get(args),
+    /**
+     * @param userID
+     */
+    getTeams: (args) => st.getTeams.all(args),
+    /**
+     * @param id
+     * @param userID
+     */
+    deleteTeam: (args) => st.deleteTeam.run(args),
+    /**
+     * @param id
+     * @param assigneeID
+     * @param teamID
+     */
+    claimTask: (args) => st.claimTask.run(args),
+    /**
+     * @param id
+     * @param assigneeID
+     * @param teamID
+     */
+    unclaimTask: (args) => st.unclaimTask.run(args),
+    /**
+     * @param id
+     * @param teamID
+     * @param title
+     * @param difficulty
+     * @param category
+     */
+    editTask: (args) => st.editTask.run(args),
+    /**
+     * @param id
+     * @param userID
+     * @returns {Number?}
+     */
+    completeTask: createCompleteTaskTransaction(db),
+    /**
+     * @param idHash
+     * @param userID
+     */
+    addSession: (args) => {
+      const createdAt = new Date()
+      const expiresAt = new Date(createdAt.getTime() + 7 * DAY)
+
+      st.addSession.run({
+        ...args,
+        createdAt: createdAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+      })
+
+      return { maxAge: expiresAt.getTime() - createdAt.getTime() }
+    },
+    /**
+     * @param idHash
+     */
+    getSessionUser: (args) => st.getSessionUser.get({ ...args, now: currentDateISO() }),
+    /**
+     * @param idHash
+     */
+    deleteSession: (args) => st.deleteSession.run(args),
+  }
+}
+
+function prepareStatements(db) {
+  const addUser = db.prepare(`
     INSERT INTO user (name, login, password_hash, created_at)
     VALUES (@name, @login, @passwordHash, @createdAt)
   `)
 
-  const selectRegisteredUser = db.prepare(`
+  const findRegisteredUser = db.prepare(`
     SELECT
       id,
       name,
@@ -56,14 +195,12 @@ function prepareOperations(db) {
     WHERE login = @login
   `)
 
-  const deleteExpiredSessions = db.prepare("DELETE FROM session WHERE expires_at <= @now")
-
-  const insertTask = db.prepare(`
+  const addTask = db.prepare(`
     INSERT INTO task (team_id, title, difficulty, category, created_by, created_at)
     VALUES (@teamID, @title, @difficulty, @category, @createdBy, @createdAt)
   `)
 
-  const selectTask = db.prepare(`
+  const getTask = db.prepare(`
     SELECT
       assignee_id AS assigneeID,
       title,
@@ -77,12 +214,12 @@ function prepareOperations(db) {
     WHERE id = @id AND team_id = @teamID
   `)
 
-  const insertRaid = db.prepare(`
+  const addRaid = db.prepare(`
     INSERT INTO raid (team_id, boss_key, max_hp, deadline, started_at)
     VALUES (@teamID, @bossKey, @maxHP, @deadline, @startedAt)
   `)
 
-  const selectRaid = db.prepare(`
+  const getRaid = db.prepare(`
     SELECT
       boss_key AS bossKey,
       max_hp AS maxHP,
@@ -147,12 +284,12 @@ function prepareOperations(db) {
     WHERE id = @id AND status = 'open' AND team_id = @teamID
   `)
 
-  const insertSession = db.prepare(`
+  const addSession = db.prepare(`
     INSERT INTO session (id_hash, user_id, created_at, expires_at)
     VALUES (@idHash, @userID, @createdAt, @expiresAt)
   `)
 
-  const selectSessionUser = db.prepare(`
+  const getSessionUser = db.prepare(`
     SELECT
       user.id,
       user.name,
@@ -163,147 +300,26 @@ function prepareOperations(db) {
   `)
 
   const deleteSession = db.prepare("DELETE FROM session WHERE id_hash = @idHash")
+  const deleteExpiredSessions = db.prepare("DELETE FROM session WHERE expires_at <= @now")
 
   return {
-    /**
-     * @param name
-     * @param login
-     * @param passwordHash
-     * @returns {Number}
-     */
-    addUser: (args) => {
-      return insertUser.run({ ...args, createdAt: currentDateISO() }).lastInsertRowid
-    },
-    /**
-     * @param login
-     */
-    findRegisteredUser: (args) => selectRegisteredUser.get(args),
-    /**
-     * @returns {Number} changes
-     */
-    removeExpiredSessions: () => {
-      return deleteExpiredSessions.run({ now: currentDateISO() }).changes
-    },
-    /**
-     * @param teamID
-     * @param title
-     * @param difficulty
-     * @param createdBy
-     * @param category (optional)
-     * @returns {Number}
-     */
-    addTask: (args) => {
-      const result = insertTask.run({
-        ...args,
-        category: args.category ?? null,
-        createdAt: currentDateISO(),
-      })
-
-      return result.lastInsertRowid
-    },
-    /**
-     * @param id
-     * @param teamID
-     */
-    getTask: (args) => selectTask.get(args),
-    /**
-     * @param teamID
-     * @param bossKey
-     * @param deadline
-     * @returns {Number}
-     */
-    addRaid: (args) => {
-      // TODO: HP based on boss key, difficulty, team size, etc.
-      return insertRaid.run({ ...args, maxHP: 100, startedAt: currentDateISO() }).lastInsertRowid
-    },
-    /**
-     * @param id
-     * @param teamID
-     */
-    getRaid: (args) => selectRaid.get(args),
-    /**
-     * @param name
-     * @param inviteCode
-     * @param userID
-     * @returns {Number}
-     */
-    addTeam: createAddTeamTransaction(db, joinTeam),
-    /**
-     * @param userID
-     * @param inviteCode
-     */
-    joinTeamViaInviteCode: createJoinTeamViaInviteCodeTransaction(db, joinTeam),
-    /**
-     * @param id
-     * @param userID
-     */
-    getTeam: (args) => getTeam.get(args),
-    /**
-     * @param userID
-     */
-    getTeams: (args) => getTeams.all(args),
-    /**
-     * @param id
-     * @param userID
-     */
-    deleteTeam: (args) => deleteTeam.run(args),
-    /**
-     * @param id
-     * @param assigneeID
-     * @param teamID
-     */
-    claimTask: (args) => claimTask.run(args),
-    /**
-     * @param id
-     * @param assigneeID
-     * @param teamID
-     */
-    unclaimTask: (args) => unclaimTask.run(args),
-    /**
-     * @param id
-     * @param teamID
-     * @param title
-     * @param difficulty
-     * @param category
-     */
-    editTask: (args) => editTask.run(args),
-    /**
-     * @param id
-     * @param userID
-     * @returns {Number?}
-     */
-    completeTask: createCompleteTaskTransaction(db),
-    /**
-     * @param idHash
-     * @param userID
-     */
-    addSession: (args) => {
-      const createdAt = new Date()
-      const expiresAt = new Date(createdAt.getTime() + 7 * DAY)
-
-      insertSession.run({
-        ...args,
-        createdAt: createdAt.toISOString(),
-        expiresAt: expiresAt.toISOString(),
-      })
-
-      return { maxAge: expiresAt.getTime() - createdAt.getTime() }
-    },
-    // TODO: More typedefs
-    /**
-     * @typedef {Object} User
-     * @property {Number} id
-     * @property {string} name
-     * @property {string} login
-     *
-     * @param idHash
-     * @returns {User}
-     */
-    getSessionUser: (args) => selectSessionUser.get({ ...args, now: currentDateISO() }),
-    /**
-     * @param idHash
-     */
-    removeSession: (args) => deleteSession.run(args),
+    addUser,
+    findRegisteredUser,
+    addTask,
+    getTask,
+    addRaid,
+    getRaid,
+    getTeam,
+    getTeams,
+    deleteTeam,
+    joinTeam,
+    claimTask,
+    unclaimTask,
+    editTask,
+    addSession,
+    getSessionUser,
+    deleteSession,
+    deleteExpiredSessions,
   }
 }
 

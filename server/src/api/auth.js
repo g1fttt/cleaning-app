@@ -60,7 +60,7 @@ async function loginHandler(req, res) {
     return res.status(401).send({ message: "Invalid login or password" })
   }
 
-  global.db.removeExpiredSessions()
+  global.db.deleteExpiredSessions()
 
   const rawToken = crypto.randomBytes(32).toString("hex")
   const idHash = crypto.createHash("sha256").update(rawToken).digest("hex")
@@ -81,7 +81,7 @@ export async function logoutHandler(req, res) {
     return res.status(204).send()
   }
 
-  global.db.removeSession({ idHash })
+  global.db.deleteSession({ idHash })
   res.clearCookie(sessionCookieName, sessionCookieOpts)
 
   return res.status(204).send()
