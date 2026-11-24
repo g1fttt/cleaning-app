@@ -3,7 +3,7 @@
     <h1>Log in</h1>
 
     <form @submit.prevent="handleLogin">
-      <input v-model="login" type="login" placeholder="Login" required />
+      <input v-model="login" type="email" placeholder="Login" required />
       <input v-model="password" type="password" placeholder="Password" required />
 
       <p v-if="errorMessage">{{ errorMessage }}</p>
