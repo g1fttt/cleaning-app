@@ -1,3 +1,5 @@
+import { Roles } from "../constants.js"
+import { global } from "../global.js"
 import { NameSchema, NonEmptyStringSchema } from "./mod.js"
 import * as auth from "./auth.js"
 
@@ -5,7 +7,6 @@ import express from "express"
 import zod from "zod"
 
 import crypto from "node:crypto"
-import { global } from "../global.js"
 
 const INVITE_CODE_LEN = 8
 
@@ -19,10 +20,10 @@ const JoinRouteSchema = zod.object({
 
 export const router = express.Router()
 router.post("/create", auth.requireAuth, createTeam)
-router.post("/:id/delete", auth.requireAuth, deleteTeam)
+router.delete("/:teamID/delete", auth.requireAuth, deleteTeam)
 router.post("/join", auth.requireAuth, joinTeam)
-router.get("{/:id}", auth.requireAuth, getTeam)
-router.get("/:id/members", auth.requireAuth, getTeamMembers)
+router.get("{/:teamID}", auth.requireAuth, getTeam)
+router.get("/:teamID/members", auth.requireAuth, getTeamMembers)
 
 async function createTeam(req, res) {
   const { name } = await CreateRouteSchema.parseAsync(req.body)
@@ -37,7 +38,7 @@ async function createTeam(req, res) {
 }
 
 function deleteTeam(req, res) {
-  const result = global.db.deleteTeam({ id: req.params.id, userID: req.user.id })
+  const result = global.db.deleteTeam({ id: req.params.teamID, userID: req.user.id })
   if (result.changes === 0) {
     return res.status(404).send()
   }
@@ -46,13 +47,13 @@ function deleteTeam(req, res) {
 }
 
 function getTeam(req, res) {
-  if (!req.params.id) {
+  if (!req.params.teamID) {
     const userTeams = global.db.getTeams({ userID: req.user.id })
 
     return res.status(200).send(userTeams)
   }
 
-  const userTeam = global.db.getTeam({ id: req.params.id, userID: req.user.id })
+  const userTeam = global.db.getTeam({ id: req.params.teamID, userID: req.user.id })
   if (!userTeam) {
     return res.status(404).send()
   }
@@ -69,7 +70,40 @@ async function joinTeam(req, res) {
 }
 
 function getTeamMembers(req, res) {
-  const members = global.db.getTeamMembers({ id: req.params.id, userID: req.user.id })
+  const members = global.db.getTeamMembers({ id: req.params.teamID, userID: req.user.id })
 
   return res.status(200).send(members)
+}
+
+export async function requireTeamMember(req, res, next) {
+  const userID = req.user?.id
+  if (typeof userID !== "number") {
+    return res.status(500).send()
+  }
+
+  const member = global.db.getTeamMember({
+    id: req.params.teamID,
+    requestUserID: userID,
+    targetUserID: userID,
+  })
+
+  if (!member) {
+    return res.status(404).send()
+  }
+
+  req.member = member
+
+  next()
+}
+
+export async function requireTeamAdmin(req, res, next) {
+  if (!req?.member) {
+    return res.status(500).send()
+  }
+
+  if (req.member.role !== Roles.Admin) {
+    return res.status(403).send({ message: "Admin rights required" })
+  }
+
+  next()
 }

@@ -81,7 +81,7 @@ describe("Teams", () => {
   })
 
   test("Delete", async (t) => {
-    const { res: deleteRes } = await makeRequest("/api/teams/1/delete", "POST")
+    const { res: deleteRes } = await makeRequest("/api/teams/1/delete", "DELETE")
     t.assert.strictEqual(deleteRes.status, 200)
 
     const { data: getData } = await makeRequest("/api/teams/1")

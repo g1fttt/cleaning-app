@@ -75,7 +75,7 @@ async function loginHandler(req, res) {
   return res.status(200).send({ id: user.id, name: user.name, login })
 }
 
-export async function logoutHandler(req, res) {
+async function logoutHandler(req, res) {
   const idHash = hashToken(req.cookies[sessionCookieName])
   if (!idHash) {
     return res.status(204).send()

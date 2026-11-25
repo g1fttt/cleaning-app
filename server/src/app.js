@@ -1,5 +1,6 @@
 import * as auth from "./api/auth.js"
 import * as teams from "./api/teams.js"
+import * as tasks from "./api/tasks.js"
 import * as api from "./api/mod.js"
 
 import { MINUTE } from "./constants.js"
@@ -34,6 +35,7 @@ export default function createExpressApp() {
 
   ex.use("/api/auth", auth.router)
   ex.use("/api/teams", teams.router)
+  ex.use("/api/teams/:teamID/tasks", tasks.router)
 
   ex.use(errorHandler)
 

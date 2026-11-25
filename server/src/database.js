@@ -123,6 +123,12 @@ function prepareOperations(db) {
     getTeams: (args) => st.getTeams.all(args),
     /**
      * @param id
+     * @param requestUserID
+     * @param targetUserID
+     */
+    getTeamMember: (args) => st.getTeamMember.get(args),
+    /**
+     * @param id
      * @param userID
      */
     getTeamMembers: (args) => st.getTeamMembers.all(args),
@@ -150,7 +156,12 @@ function prepareOperations(db) {
      * @param difficulty
      * @param category
      */
-    editTask: (args) => st.editTask.run(args),
+    editTask: (args) => {
+      return st.editTask.run({
+        ...args,
+        category: args.category ?? null,
+      })
+    },
     /**
      * @param id
      * @param userID
@@ -258,6 +269,21 @@ function prepareStatements(db) {
     WHERE team_user.user_id = @userID
   `)
 
+  const getTeamMember = db.prepare(`
+    SELECT
+      team_user.role,
+      user.name
+    FROM user
+    JOIN  team_user ON team_user.user_id = user.id
+    WHERE team_user.team_id = @id
+      AND user.id = @targetUserID
+      AND EXISTS (
+        SELECT 1
+        FROM team_user AS tu
+        WHERE tu.team_id = @id AND tu.user_id = @requestUserID
+      )
+  `)
+
   const getTeamMembers = db.prepare(`
     SELECT
       team_user.role,
@@ -268,8 +294,8 @@ function prepareStatements(db) {
     WHERE team_user.team_id = @id
       AND EXISTS (
         SELECT 1
-        FROM team_user
-        WHERE team_id = @id AND user_id = @userID
+        FROM team_user AS tu
+        WHERE tu.team_id = @id AND tu.user_id = @userID
       )
   `)
 
@@ -333,6 +359,7 @@ function prepareStatements(db) {
     getRaid,
     getTeam,
     getTeams,
+    getTeamMember,
     getTeamMembers,
     deleteTeam,
     joinTeam,
