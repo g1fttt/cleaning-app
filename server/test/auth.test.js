@@ -1,21 +1,16 @@
-import { constructMakeRequest, runServer, stopServer } from "../helpers/tests.js"
+import { TestHelper } from "../helpers/tests.js"
 
 import { test, describe, before, after } from "node:test"
 
 describe("Auth", () => {
-  let serverInfo
-  let makeRequest
-
-  before(async () => {
-    serverInfo = await runServer()
-    makeRequest = constructMakeRequest(serverInfo.baseURL)
-  })
-  after(async () => await stopServer(serverInfo.server))
-
+  const helper = new TestHelper()
   const testUser = { name: "g1fttt", login: "podarunok", password: "123abcdef_" }
 
+  before(async () => await helper.runServer())
+  after(async () => await helper.stopServer())
+
   test("Log in as unknown user", async (t) => {
-    const { res } = await makeRequest("/api/auth/login", "POST", {
+    const { res } = await helper.makeRequest("/api/auth/login", "POST", {
       login: "whoami_huh",
       password: "hello_world",
     })
@@ -25,13 +20,13 @@ describe("Auth", () => {
   })
 
   test("Register", async (t) => {
-    const { res } = await makeRequest("/api/auth/register", "POST", testUser)
+    const { res } = await helper.makeRequest("/api/auth/register", "POST", testUser)
 
     t.assert.strictEqual(res.status, 201)
   })
 
   test("Log in", async (t) => {
-    const { res, data } = await makeRequest("/api/auth/login", "POST", {
+    const { res, data } = await helper.makeRequest("/api/auth/login", "POST", {
       login: testUser.login,
       password: testUser.password,
     })

@@ -1,26 +1,22 @@
-import { constructMakeRequest, runServer, stopServer } from "../helpers/tests.js"
+import { TestHelper } from "../helpers/tests.js"
 import { Difficulty, TaskStatus } from "../src/constants.js"
 
 import { test, describe, before, after } from "node:test"
 
 describe("Tasks", () => {
-  let serverInfo
-  let makeRequest
+  const helper = new TestHelper()
+
+  let firstUser
 
   before(async () => {
-    serverInfo = await runServer()
-    makeRequest = constructMakeRequest(serverInfo.baseURL)
+    await helper.runServer()
 
-    const user = { name: "polzovatel", login: "whoami_huh", password: "hello_world" }
+    firstUser = await helper.registerUser("g1fttt")
 
-    await makeRequest("/api/auth/register", "POST", user)
-    await makeRequest("/api/auth/login", "POST", { login: user.login, password: user.password })
-
-    await makeRequest("/api/teams/create", "POST", {
-      name: "Best team ever",
-    })
+    await helper.loginAs(firstUser)
+    await helper.createTeam("Best team ever")
   })
-  after(async () => await stopServer(serverInfo.server))
+  after(async () => await helper.stopServer())
 
   test("Create", async (t) => {
     const tasks = [
@@ -30,7 +26,7 @@ describe("Tasks", () => {
     ]
 
     for (const task of tasks) {
-      const { res } = await makeRequest("/api/teams/1/tasks/create", "POST", task)
+      const { res } = await helper.makeRequest("/api/teams/1/tasks/create", "POST", task)
 
       t.assert.strictEqual(res.status, 201)
     }
@@ -38,18 +34,18 @@ describe("Tasks", () => {
 
   test("Edit and get", async (t) => {
     await t.test("Edit", async (t) => {
-      const { res } = await makeRequest("/api/teams/1/tasks/1/edit", "PUT", {
+      const { res } = await helper.makeRequest("/api/teams/1/tasks/1/edit", "PUT", {
         title: "Mop the floors",
         status: TaskStatus.Open,
         difficulty: Difficulty.Medium,
       })
 
-      t.assert.strictEqual(res.status, 200)
+      t.assert.strictEqual(res.status, 204)
     })
 
     await t.test("Get one and many", async (t) => {
       await t.test("One", async (t) => {
-        const { res, data } = await makeRequest("/api/teams/1/tasks/1")
+        const { res, data } = await helper.makeRequest("/api/teams/1/tasks/1")
 
         t.assert.strictEqual(res.status, 200)
         t.assert.partialDeepStrictEqual(data, {
@@ -61,7 +57,7 @@ describe("Tasks", () => {
       })
 
       await t.test("Many", async (t) => {
-        const { res, data } = await makeRequest("/api/teams/1/tasks/")
+        const { res, data } = await helper.makeRequest("/api/teams/1/tasks/")
 
         t.assert.strictEqual(res.status, 200)
         t.assert.partialDeepStrictEqual(data, [
@@ -82,11 +78,32 @@ describe("Tasks", () => {
     })
   })
 
-  test("Delete", async (t) => {
-    const { res: deleteRes } = await makeRequest("/api/teams/1/tasks/1/delete", "DELETE")
-    t.assert.strictEqual(deleteRes.status, 200)
+  test("Claim and complete ", async (t) => {
+    const { res: claimRes } = await helper.makeRequest("/api/teams/1/tasks/1/claim", "POST")
+    t.assert.strictEqual(claimRes.status, 204)
 
-    const { data: getData } = await makeRequest("/api/teams/1/tasks/1")
+    const { res: completeRes } = await helper.makeRequest("/api/teams/1/tasks/1/complete", "POST")
+    t.assert.strictEqual(completeRes.status, 204)
+  })
+
+  test("Claim, unclaim and try to complete", async (t) => {
+    const { res: claimRes } = await helper.makeRequest("/api/teams/1/tasks/2/claim", "POST")
+    t.assert.strictEqual(claimRes.status, 204)
+
+    const { res: unclaimRes } = await helper.makeRequest("/api/teams/1/tasks/2/unclaim", "POST")
+    t.assert.strictEqual(unclaimRes.status, 204)
+
+    await t.test("Complete unclaimed", { expectFailure: true }, async () => {
+      const { res: completeRes } = await helper.makeRequest("/api/teams/1/tasks/2/complete", "POST")
+      t.assert.strictEqual(completeRes.status, 204)
+    })
+  })
+
+  test("Delete", async (t) => {
+    const { res: deleteRes } = await helper.makeRequest("/api/teams/1/tasks/2/delete", "DELETE")
+    t.assert.strictEqual(deleteRes.status, 204)
+
+    const { data: getData } = await helper.makeRequest("/api/teams/1/tasks/2")
     t.assert.strictEqual(getData, null)
   })
 })
