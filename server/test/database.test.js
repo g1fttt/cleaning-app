@@ -45,22 +45,6 @@ describe("Database", () => {
 
     t.assert.strictEqual(mopFloorsTaskID, 1)
 
-    t.test("Get and edit task", (t) => {
-      let task = db.getTask({ id: mopFloorsTaskID, teamID })
-      t.assert.partialDeepStrictEqual(task, { ...mopFloorsTask, status: TaskStatus.Open })
-
-      db.editTask({
-        id: mopFloorsTaskID,
-        teamID,
-        title: task.title,
-        difficulty: Difficulty.Hard,
-        category: task.category,
-      })
-
-      task = db.getTask({ id: mopFloorsTaskID, teamID })
-      t.assert.partialDeepStrictEqual(task, { ...mopFloorsTask, difficulty: Difficulty.Hard })
-    })
-
     t.test("Claim and complete task", (t) => {
       db.claimTask({ id: mopFloorsTaskID, assigneeID: userID, teamID })
 

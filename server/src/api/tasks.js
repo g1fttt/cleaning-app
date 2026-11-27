@@ -21,6 +21,13 @@ router.post(
   teams.requireTeamAdmin,
   createTask,
 )
+router.delete(
+  "/:taskID/delete",
+  auth.requireAuth,
+  teams.requireTeamMember,
+  teams.requireTeamAdmin,
+  deleteTask,
+)
 router.put(
   "/:taskID/edit",
   auth.requireAuth,
@@ -44,6 +51,12 @@ async function createTask(req, res) {
   return res.status(201).send()
 }
 
+function deleteTask(req, res) {
+  const result = global.db.deleteTask({ id: req.params.taskID })
+
+  return res.status(result.changes === 0 ? 404 : 200).send()
+}
+
 async function editTask(req, res) {
   const { title, difficulty, category } = await CreateOrEditRouteSchema.parseAsync(req.body)
 
@@ -60,11 +73,16 @@ async function editTask(req, res) {
 
 function getTask(req, res) {
   if (!req.params.taskID) {
-    // TODO: !!!
-    return res.status(503).send()
+    const tasks = global.db.getTasks({ teamID: req.params.teamID, userID: req.user.id })
+
+    return res.status(200).send(tasks)
   }
 
-  const task = global.db.getTask({ id: req.params.taskID, teamID: req.params.teamID })
+  const task = global.db.getTask({
+    id: req.params.taskID,
+    teamID: req.params.teamID,
+    userID: req.user.id,
+  })
   if (!task) {
     return res.status(404).send()
   }

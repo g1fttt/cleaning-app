@@ -82,9 +82,19 @@ function prepareOperations(db) {
     },
     /**
      * @param id
+     */
+    deleteTask: (args) => st.deleteTask.run(args),
+    /**
+     * @param id
      * @param teamID
+     * @param userID
      */
     getTask: (args) => st.getTask.get(args),
+    /**
+     * @param teamID
+     * @param userID
+     */
+    getTasks: (args) => st.getTasks.all(args),
     /**
      * @param teamID
      * @param bossKey
@@ -216,18 +226,36 @@ function prepareStatements(db) {
     VALUES (@teamID, @title, @difficulty, @category, @createdBy, @createdAt)
   `)
 
+  const deleteTask = db.prepare("DELETE FROM task WHERE id = @id")
+
   const getTask = db.prepare(`
     SELECT
-      assignee_id AS assigneeID,
-      title,
-      difficulty,
-      category,
-      status,
-      created_by AS createdBy,
-      created_at AS createdAt,
-      completed_at AS completedAt
+      task.assignee_id AS assigneeID,
+      task.title,
+      task.difficulty,
+      task.category,
+      task.status,
+      task.created_by AS createdBy,
+      task.created_at AS createdAt,
+      task.completed_at AS completedAt
     FROM task
-    WHERE id = @id AND team_id = @teamID
+    JOIN team_user ON team_user.team_id = task.team_id
+    WHERE task.id = @id AND team_user.team_id = @teamID AND team_user.user_id = @userID
+  `)
+
+  const getTasks = db.prepare(`
+    SELECT
+      task.assignee_id AS assigneeID,
+      task.title,
+      task.difficulty,
+      task.category,
+      task.status,
+      task.created_by AS createdBy,
+      task.created_at AS createdAt,
+      task.completed_at AS completedAt
+    FROM task
+    JOIN team_user ON team_user.team_id = task.team_id
+    WHERE team_user.team_id = @teamID AND team_user.user_id = @userID
   `)
 
   const addRaid = db.prepare(`
@@ -354,7 +382,9 @@ function prepareStatements(db) {
     addUser,
     findRegisteredUser,
     addTask,
+    deleteTask,
     getTask,
+    getTasks,
     addRaid,
     getRaid,
     getTeam,

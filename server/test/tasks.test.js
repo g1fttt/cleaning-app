@@ -23,13 +23,17 @@ describe("Tasks", () => {
   after(async () => await stopServer(serverInfo.server))
 
   test("Create", async (t) => {
-    const { res } = await makeRequest("/api/teams/1/tasks/create", "POST", {
-      title: "Mop the floors",
-      difficulty: Difficulty.Hard,
-      // NOTE: omitting optional category
-    })
+    const tasks = [
+      { title: "Mop the floors", difficulty: Difficulty.Hard },
+      { title: "Wipe off dust", difficulty: Difficulty.Easy },
+      // NOTE: omitting optional `category`
+    ]
 
-    t.assert.strictEqual(res.status, 201)
+    for (const task of tasks) {
+      const { res } = await makeRequest("/api/teams/1/tasks/create", "POST", task)
+
+      t.assert.strictEqual(res.status, 201)
+    }
   })
 
   test("Edit and get", async (t) => {
@@ -43,16 +47,46 @@ describe("Tasks", () => {
       t.assert.strictEqual(res.status, 200)
     })
 
-    await t.test("Get", async (t) => {
-      const { res, data } = await makeRequest("/api/teams/1/tasks/1")
+    await t.test("Get one and many", async (t) => {
+      await t.test("One", async (t) => {
+        const { res, data } = await makeRequest("/api/teams/1/tasks/1")
 
-      t.assert.strictEqual(res.status, 200)
-      t.assert.partialDeepStrictEqual(data, {
-        createdBy: 1,
-        difficulty: Difficulty.Medium,
-        status: TaskStatus.Open,
-        title: "Mop the floors",
+        t.assert.strictEqual(res.status, 200)
+        t.assert.partialDeepStrictEqual(data, {
+          createdBy: 1,
+          difficulty: Difficulty.Medium,
+          status: TaskStatus.Open,
+          title: "Mop the floors",
+        })
+      })
+
+      await t.test("Many", async (t) => {
+        const { res, data } = await makeRequest("/api/teams/1/tasks/")
+
+        t.assert.strictEqual(res.status, 200)
+        t.assert.partialDeepStrictEqual(data, [
+          {
+            createdBy: 1,
+            difficulty: Difficulty.Medium,
+            status: TaskStatus.Open,
+            title: "Mop the floors",
+          },
+          {
+            createdBy: 1,
+            difficulty: Difficulty.Easy,
+            status: TaskStatus.Open,
+            title: "Wipe off dust",
+          },
+        ])
       })
     })
+  })
+
+  test("Delete", async (t) => {
+    const { res: deleteRes } = await makeRequest("/api/teams/1/tasks/1/delete", "DELETE")
+    t.assert.strictEqual(deleteRes.status, 200)
+
+    const { data: getData } = await makeRequest("/api/teams/1/tasks/1")
+    t.assert.strictEqual(getData, null)
   })
 })
