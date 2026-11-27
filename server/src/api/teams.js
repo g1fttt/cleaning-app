@@ -40,7 +40,7 @@ async function createTeam(req, res) {
 function deleteTeam(req, res) {
   const result = global.db.deleteTeam({ id: req.params.teamID, userID: req.user.id })
 
-  return res.status(result.changes === 0 ? 404 : 200).send()
+  return res.status(result.changes === 0 ? 404 : 204).send()
 }
 
 function getTeam(req, res) {
@@ -63,7 +63,7 @@ async function joinTeam(req, res) {
 
   global.db.joinTeamViaInviteCode({ userID: req.user.id, inviteCode })
 
-  return res.status(200).send()
+  return res.status(204).send()
 }
 
 function getTeamMembers(req, res) {

@@ -35,6 +35,9 @@ router.put(
   teams.requireTeamAdmin,
   editTask,
 )
+router.post("/:taskID/claim", auth.requireAuth, teams.requireTeamMember, claimTask)
+router.post("/:taskID/unclaim", auth.requireAuth, teams.requireTeamMember, unclaimTask)
+router.post("/:taskID/complete", auth.requireAuth, teams.requireTeamMember, completeTask)
 router.get("{/:taskID}", auth.requireAuth, teams.requireTeamMember, getTask)
 
 async function createTask(req, res) {
@@ -54,7 +57,7 @@ async function createTask(req, res) {
 function deleteTask(req, res) {
   const result = global.db.deleteTask({ id: req.params.taskID })
 
-  return res.status(result.changes === 0 ? 404 : 200).send()
+  return res.status(result.changes === 0 ? 404 : 204).send()
 }
 
 async function editTask(req, res) {
@@ -68,7 +71,33 @@ async function editTask(req, res) {
     category,
   })
 
-  return res.status(200).send()
+  return res.status(204).send()
+}
+
+function claimTask(req, res) {
+  const result = global.db.claimTask({
+    id: req.params.taskID,
+    assigneeID: req.user.id,
+    teamID: req.params.teamID,
+  })
+
+  return res.status(result.changes === 0 ? 404 : 204).send()
+}
+
+function unclaimTask(req, res) {
+  const result = global.db.unclaimTask({
+    id: req.params.taskID,
+    assigneeID: req.user.id,
+    teamID: req.params.teamID,
+  })
+
+  return res.status(result.changes === 0 ? 404 : 204).send()
+}
+
+function completeTask(req, res) {
+  const result = global.db.completeTask({ id: req.params.taskID, userID: req.user.id })
+
+  return res.status(result.changes === 0 ? 404 : 204).send()
 }
 
 function getTask(req, res) {
