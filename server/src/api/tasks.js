@@ -80,6 +80,9 @@ function claimTask(req, res) {
     assigneeID: req.user.id,
     teamID: req.params.teamID,
   })
+  if (!result) {
+    return res.status(409).send()
+  }
 
   return res.status(result.changes === 0 ? 404 : 204).send()
 }
@@ -96,6 +99,9 @@ function unclaimTask(req, res) {
 
 function completeTask(req, res) {
   const result = global.db.completeTask({ id: req.params.taskID, userID: req.user.id })
+  if (!result) {
+    return res.status(409).send()
+  }
 
   return res.status(result.changes === 0 ? 404 : 204).send()
 }

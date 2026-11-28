@@ -27,3 +27,17 @@ export const SECOND = 1000 * MILLISECOND
 export const MINUTE = 60 * SECOND
 export const HOUR = 60 * MINUTE
 export const DAY = 24 * HOUR
+
+export const ErrorKind = Object.freeze({
+  TaskUnclaimed: "TASK_UNCLAIMED",
+  TaskLimitReached: "TASK_LIMIT_REACHED",
+})
+
+export function formatError(errorKind) {
+  const formattedErrors = {
+    [ErrorKind.TaskUnclaimed]: "Unable to complete task because it was not claimed",
+    [ErrorKind.TaskLimitReached]: "Unable to take more tasks due to reached limit",
+  }
+
+  return formattedErrors[errorKind]
+}

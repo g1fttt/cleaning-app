@@ -84,3 +84,50 @@ CREATE TABLE session (
 
   FOREIGN KEY (user_id) REFERENCES user (id) ON DELETE CASCADE
 ) STRICT;
+
+CREATE TRIGGER task_limit_update
+BEFORE UPDATE OF assignee_id, status, team_id ON task
+WHEN NEW.status = 'claimed'
+  AND (
+    OLD.status IS NOT 'claimed'
+    OR OLD.assignee_id IS NOT NEW.assignee_id
+    OR OLD.team_id IS NOT NEW.team_id
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'TASK_LIMIT_REACHED')
+  WHERE (
+    SELECT COUNT(*)
+    FROM TASK
+    WHERE team_id = NEW.team_id
+      AND assignee_id = NEW.assignee_id
+      AND status = 'claimed'
+  ) >= (
+    SELECT max_claimed_tasks
+    FROM team
+    WHERE id = NEW.team_id
+  );
+END;
+
+CREATE TRIGGER task_done_requires_claimed
+BEFORE UPDATE OF assignee_id, status ON task
+WHEN NEW.status = 'done'
+  AND (
+    (OLD.status IS NOT 'claimed' AND OLD.status IS NOT 'done')
+    OR OLD.assignee_id IS NOT NEW.assignee_id
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'TASK_UNCLAIMED');
+END;
+
+CREATE TRIGGER contribution_requires_completed_task
+BEFORE INSERT ON contribution
+BEGIN
+  SELECT RAISE(ABORT, 'TASK_UNCLAIMED')
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM task
+    WHERE id = NEW.task_id
+      AND assignee_id = NEW.user_id
+      AND status = 'done'
+  );
+END;

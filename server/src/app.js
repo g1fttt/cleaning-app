@@ -3,7 +3,7 @@ import * as teams from "./api/teams.js"
 import * as tasks from "./api/tasks.js"
 import * as api from "./api/mod.js"
 
-import { MINUTE } from "./constants.js"
+import { MINUTE, formatError } from "./constants.js"
 
 import { SqliteError } from "better-sqlite3"
 import zod from "zod"
@@ -65,6 +65,8 @@ export default function createExpressApp() {
       case "SQLITE_CONSTRAINT_PRIMARYKEY":
       case "SQLITE_CONSTRAINT_UNIQUE":
         return "Already registered/added"
+      case "SQLITE_CONSTRAINT_TRIGGER":
+        return formatError(err.message)
       default:
         return null
     }

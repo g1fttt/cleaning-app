@@ -345,7 +345,7 @@ function prepareStatements(db) {
   const claimTask = db.prepare(`
     UPDATE task
     SET status = 'claimed', assignee_id = @assigneeID
-    WHERE id = @id AND status = 'open' AND team_id = @teamID
+    WHERE id = @id AND team_id = @teamID AND status = 'open' 
   `)
 
   const unclaimTask = db.prepare(`
@@ -458,14 +458,10 @@ function createCompleteTaskTransaction(db) {
       completedAt: now,
     })
 
-    // Unable to mark task as `done`.
-    if (markTaskDoneResult.changes === 0) {
-      throw "No task was satisfied: forgot to claim it?"
-    }
-
     const selectRaidIDResult = selectRaidID.get({ taskID: args.id })
     const damage = 1337 // TODO: Damage module
-    const insertContributionResult = insertContribution.run({
+
+    insertContribution.run({
       taskID: args.id,
       userID: args.userID,
       raidID: selectRaidIDResult.raidID,
@@ -474,7 +470,7 @@ function createCompleteTaskTransaction(db) {
       createdAt: now,
     })
 
-    return insertContributionResult.lastInsertRowid
+    return markTaskDoneResult
   })
 }
 

@@ -5,6 +5,12 @@ import { test, describe, before, after } from "node:test"
 
 describe("Tasks", () => {
   const helper = new TestHelper()
+  const testTasks = [
+    { title: "Mop the floors", difficulty: Difficulty.Hard },
+    { title: "Wipe off dust", difficulty: Difficulty.Easy },
+    { title: "Wash dishes", difficulty: Difficulty.Easy },
+    { title: "Take out the trash", difficulty: Difficulty.Easy },
+  ]
 
   let firstUser
 
@@ -19,13 +25,7 @@ describe("Tasks", () => {
   after(async () => await helper.stopServer())
 
   test("Create", async (t) => {
-    const tasks = [
-      { title: "Mop the floors", difficulty: Difficulty.Hard },
-      { title: "Wipe off dust", difficulty: Difficulty.Easy },
-      // NOTE: omitting optional `category`
-    ]
-
-    for (const task of tasks) {
+    for (const task of testTasks) {
       const { res } = await helper.makeRequest("/api/teams/1/tasks/create", "POST", task)
 
       t.assert.strictEqual(res.status, 201)
@@ -78,6 +78,24 @@ describe("Tasks", () => {
     })
   })
 
+  test("Claim more than `max_claimed_tasks` allows", async (t) => {
+    for (let i = 1; i <= testTasks.length; ++i) {
+      const { res } = await helper.makeRequest(`/api/teams/1/tasks/${i}/claim`, "POST")
+
+      if (i < testTasks.length) {
+        t.assert.strictEqual(res.status, 204)
+      } else if (i === testTasks.length) {
+        t.assert.strictEqual(res.status, 409)
+      }
+    }
+
+    await t.test("Unclaim claimed tasks", async (t) => {
+      for (let i = 1; i <= testTasks.length; ++i) {
+        await helper.makeRequest(`/api/teams/1/tasks/${i}/unclaim`, "POST")
+      }
+    })
+  })
+
   test("Claim and complete ", async (t) => {
     const { res: claimRes } = await helper.makeRequest("/api/teams/1/tasks/1/claim", "POST")
     t.assert.strictEqual(claimRes.status, 204)
@@ -93,9 +111,9 @@ describe("Tasks", () => {
     const { res: unclaimRes } = await helper.makeRequest("/api/teams/1/tasks/2/unclaim", "POST")
     t.assert.strictEqual(unclaimRes.status, 204)
 
-    await t.test("Complete unclaimed", { expectFailure: true }, async () => {
+    await t.test("Complete unclaimed", async () => {
       const { res: completeRes } = await helper.makeRequest("/api/teams/1/tasks/2/complete", "POST")
-      t.assert.strictEqual(completeRes.status, 204)
+      t.assert.strictEqual(completeRes.status, 409)
     })
   })
 
