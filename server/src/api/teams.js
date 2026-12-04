@@ -40,7 +40,7 @@ async function createTeam(req, res) {
 function deleteTeam(req, res) {
   const result = global.db.deleteTeam({ id: req.params.teamID, userID: req.user.id })
 
-  return res.status(result.changes === 0 ? 404 : 204).send()
+  return res.status(result ? 204 : 404).send()
 }
 
 function getTeam(req, res) {

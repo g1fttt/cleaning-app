@@ -57,7 +57,7 @@ async function createTask(req, res) {
 function deleteTask(req, res) {
   const result = global.db.deleteTask({ id: req.params.taskID })
 
-  return res.status(result.changes === 0 ? 404 : 204).send()
+  return res.status(result ? 204 : 404).send()
 }
 
 async function editTask(req, res) {
@@ -84,7 +84,7 @@ function claimTask(req, res) {
     return res.status(409).send()
   }
 
-  return res.status(result.changes === 0 ? 404 : 204).send()
+  return res.status(result ? 204 : 404).send()
 }
 
 function unclaimTask(req, res) {
@@ -94,7 +94,7 @@ function unclaimTask(req, res) {
     teamID: req.params.teamID,
   })
 
-  return res.status(result.changes === 0 ? 404 : 204).send()
+  return res.status(result ? 204 : 404).send()
 }
 
 function completeTask(req, res) {
@@ -103,7 +103,7 @@ function completeTask(req, res) {
     return res.status(409).send()
   }
 
-  return res.status(result.changes === 0 ? 404 : 204).send()
+  return res.status(result ? 204 : 404).send()
 }
 
 function getTask(req, res) {

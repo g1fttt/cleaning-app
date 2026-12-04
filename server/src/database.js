@@ -5,6 +5,36 @@ import Database from "better-sqlite3"
 import path from "node:path"
 import fs from "node:fs"
 
+/**
+ * @typedef {Object} Task
+ * @property {number} assigneeID
+ * @property {string} title
+ * @property {TaskDifficulty} difficulty
+ * @property {string} category
+ * @property {TaskStatus} status
+ * @property {number} createdBy
+ * @property {string} createdAt
+ * @property {string} completedAt
+ */
+
+/**
+ * @typedef {Object} Team
+ * @property {number} id
+ * @property {string} name
+ * @property {string} inviteCode
+ * @property {number} maxClaimedTasks
+ */
+
+/**
+ * @typedef {Object} Raid
+ * @property {string} bossKey,
+ * @property {number} maxHP
+ * @property {string} deadline
+ * @property {TaskStatus} status
+ * @property {string} startedAt
+ * @property {string} finishedAt
+ */
+
 export function createDatabase(dest, opts) {
   const root = path.resolve(import.meta.dirname, "../")
   const db = new Database(dest === ":memory:" ? dest : `${root}/${dest}`, opts)
@@ -45,31 +75,38 @@ function prepareOperations(db) {
 
   return {
     /**
-     * @param name
-     * @param login
-     * @param passwordHash
-     * @returns {Number}
+     * @param {{
+     *  name: string,
+     *  login: string,
+     *  passwordHash: string
+     * }} args
+     * @returns {bool}
      */
     addUser: (args) => {
-      return st.addUser.run({ ...args, createdAt: currentDateISO() }).lastInsertRowid
+      return st.addUser.run({ ...args, createdAt: currentDateISO() }).changes > 0
     },
     /**
-     * @param login
+     * @param {{ login: string }} args
+     * @returns {User}
      */
-    findRegisteredUser: (args) => st.findRegisteredUser.get(args),
+    findRegisteredUser: (args) => {
+      return st.findRegisteredUser.get(args)
+    },
     /**
-     * @returns {Number} changes
+     * @returns {number} amount of deleted sessions
      */
     deleteExpiredSessions: () => {
       return st.deleteExpiredSessions.run({ now: currentDateISO() }).changes
     },
     /**
-     * @param teamID
-     * @param title
-     * @param difficulty
-     * @param createdBy
-     * @param category (optional)
-     * @returns {Number}
+     * @param {{
+     *  teamID: number,
+     *  title: string,
+     *  difficulty: string,
+     *  createdBy: number,
+     *  category?: string,
+     * }} args
+     * @returns {bool}
      */
     addTask: (args) => {
       const result = st.addTask.run({
@@ -77,110 +114,128 @@ function prepareOperations(db) {
         category: args.category ?? null,
         createdAt: currentDateISO(),
       })
-
-      return result.lastInsertRowid
+      return result.changes > 0
     },
     /**
-     * @param id
+     * @param {{ id: number }} args
+     * @returns {bool}
      */
-    deleteTask: (args) => st.deleteTask.run(args),
+    deleteTask: (args) => {
+      return st.deleteTask.run(args).changes > 0
+    },
     /**
-     * @param id
-     * @param teamID
-     * @param userID
+     * @param {{ id: number, teamID: number, userID: number }} args
+     * @returns {Task}
      */
-    getTask: (args) => st.getTask.get(args),
+    getTask: (args) => {
+      return st.getTask.get(args)
+    },
     /**
-     * @param teamID
-     * @param userID
+     * @param {{ teamID: number, userID: number }} args
+     * @returns {Array<Task>}
      */
-    getTasks: (args) => st.getTasks.all(args),
+    getTasks: (args) => {
+      return st.getTasks.all(args)
+    },
     /**
-     * @param teamID
-     * @param bossKey
-     * @param deadline
-     * @returns {Number}
+     * @param {{ teamID: number, bossKey: string, deadline: string }} args
+     * @returns {bool}
      */
     addRaid: (args) => {
       // TODO: HP based on boss key, difficulty, team size, etc.
-      return st.addRaid.run({ ...args, maxHP: 100, startedAt: currentDateISO() }).lastInsertRowid
+      return st.addRaid.run({ ...args, maxHP: 100, startedAt: currentDateISO() }).changes > 0
     },
     /**
-     * @param id
-     * @param teamID
+     * @param {{ id: number, teamID: number }} args
+     * @returns {Raid}
      */
-    getRaid: (args) => st.getRaid.get(args),
+    getRaid: (args) => {
+      return st.getRaid.get(args)
+    },
     /**
-     * @param name
-     * @param inviteCode
-     * @param userID
-     * @returns {Number}
+     * @param {{ name: string, inviteCode: string, userID: number }} args
+     * @returns {bool}
      */
     addTeam: createAddTeamTransaction(db, st.joinTeam),
     /**
-     * @param userID
-     * @param inviteCode
+     * @param {{ userID: number, inviteCode: string }} args
+     * @returns {bool}
      */
     joinTeamViaInviteCode: createJoinTeamViaInviteCodeTransaction(db, st.joinTeam),
     /**
-     * @param id
-     * @param userID
+     * @param {{ id: number, userID: number }} args
+     * @returns {Team}
      */
-    getTeam: (args) => st.getTeam.get(args),
+    getTeam: (args) => {
+      return st.getTeam.get(args)
+    },
     /**
-     * @param userID
+     * @param {{ userID: number }} args
+     * @returns {Array<Team>}
      */
-    getTeams: (args) => st.getTeams.all(args),
+    getTeams: (args) => {
+      return st.getTeams.all(args)
+    },
     /**
-     * @param id
-     * @param requestUserID
-     * @param targetUserID
+     * @param {{ id: number, requestUserID: number, targetUserID: number }} args
+     * @returns {{ role: Roles, name: string }}
      */
-    getTeamMember: (args) => st.getTeamMember.get(args),
+    getTeamMember: (args) => {
+      return st.getTeamMember.get(args)
+    },
     /**
-     * @param id
-     * @param userID
+     * @param {{ id: number, userID: number }} args
+     * @returns {{ Array<{ role: Roles, id: number, name: string }> }}
      */
-    getTeamMembers: (args) => st.getTeamMembers.all(args),
+    getTeamMembers: (args) => {
+      return st.getTeamMembers.all(args)
+    },
     /**
-     * @param id
-     * @param userID
+     * @param {{ id: number, userID: number }}
+     * @returns {bool}
      */
-    deleteTeam: (args) => st.deleteTeam.run(args),
+    deleteTeam: (args) => {
+      return st.deleteTeam.run(args).changes > 0
+    },
     /**
-     * @param id
-     * @param assigneeID
-     * @param teamID
+     * @param {{ id: number, assigneeID: number, teamID: number }} args
+     * @returns {bool}
      */
-    claimTask: (args) => st.claimTask.run(args),
+    claimTask: (args) => {
+      return st.claimTask.run(args).changes > 0
+    },
     /**
-     * @param id
-     * @param assigneeID
-     * @param teamID
+     * @param {{ id: number, assigneeID: number, teamID: number }} args
+     * @returns {bool}
      */
-    unclaimTask: (args) => st.unclaimTask.run(args),
+    unclaimTask: (args) => {
+      return st.unclaimTask.run(args).changes > 0
+    },
     /**
-     * @param id
-     * @param teamID
-     * @param title
-     * @param difficulty
-     * @param category
+     * @param {{
+     *  id: number,
+     *  teamID: number,
+     *  title: string,
+     *  difficulty: string,
+     *  category: string
+     * }} args
+     * @returns {bool}
      */
     editTask: (args) => {
-      return st.editTask.run({
+      const result = st.editTask.run({
         ...args,
         category: args.category ?? null,
       })
+      return result.changes > 0
     },
     /**
-     * @param id
-     * @param userID
-     * @returns {Number?}
+     * @param {{ id: number, userID: number }} args
+     * @returns {bool}
      */
     completeTask: createCompleteTaskTransaction(db),
     /**
-     * @param idHash
-     * @param userID
+     * @param {{ idHash: string, userID: number }} args
+     * @returns {{ maxAge: number }}
      */
     addSession: (args) => {
       const createdAt = new Date()
@@ -195,13 +250,19 @@ function prepareOperations(db) {
       return { maxAge: expiresAt.getTime() - createdAt.getTime() }
     },
     /**
-     * @param idHash
+     * @param {{ idHash: string }} args
+     * @returns {{ id: number, name: string, login: string }}
      */
-    getSessionUser: (args) => st.getSessionUser.get({ ...args, now: currentDateISO() }),
+    getSessionUser: (args) => {
+      return st.getSessionUser.get({ ...args, now: currentDateISO() })
+    },
     /**
-     * @param idHash
+     * @param {{ idHash: string }} args
+     * @returns {bool}
      */
-    deleteSession: (args) => st.deleteSession.run(args),
+    deleteSession: (args) => {
+      return st.deleteSession.run(args).changes > 0
+    },
   }
 }
 
@@ -413,21 +474,23 @@ function createAddTeamTransaction(db, joinTeam) {
     const createTeamResult = createTeam.run(args)
     const teamID = createTeamResult.lastInsertRowid
 
-    joinTeam.run({ teamID, userID: args.userID, role: Roles.Admin })
+    const joinTeamResult = joinTeam.run({ teamID, userID: args.userID, role: Roles.Admin })
 
-    return teamID
+    return joinTeamResult.changes > 0
   })
 }
 
 function createJoinTeamViaInviteCodeTransaction(db, joinTeam) {
-  const findTeamByInviteCode = db.prepare("SELECT id FROM team WHERE invite_code = @inviteCode")
+  const findTeamByInviteCode = db.prepare(
+    "SELECT id AS teamID FROM team WHERE invite_code = @inviteCode",
+  )
 
   return db.transaction((args) => {
-    const { id: teamID } = findTeamByInviteCode.get(args)
+    const { teamID } = findTeamByInviteCode.get(args)
 
-    joinTeam.run({ teamID, userID: args.userID, role: Roles.Member })
+    const joinTeamResult = joinTeam.run({ teamID, userID: args.userID, role: Roles.Member })
 
-    return teamID
+    return joinTeamResult.changes > 0
   })
 }
 
@@ -470,7 +533,7 @@ function createCompleteTaskTransaction(db) {
       createdAt: now,
     })
 
-    return markTaskDoneResult
+    return markTaskDoneResult.changes > 0
   })
 }
 
