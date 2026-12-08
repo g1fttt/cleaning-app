@@ -1,3 +1,4 @@
+import { TaskStatus } from "../constants.js"
 import { basePower, DEFAULT_BOSS_HP_FACTOR, DEFAULT_FATIGUE_FACTOR } from "./config.js"
 
 /**
@@ -16,12 +17,15 @@ export function taskPower(dif) {
  * @param {number} [factor]
  * @returns {number}
  */
-export function calcMaxHP(tasks, factor = DEFAULT_BOSS_HP_FACTOR) {
+export function calcMaxBossHP(tasks, factor = DEFAULT_BOSS_HP_FACTOR) {
   if (tasks.length === 0 || factor <= 0.0) {
     return 0
   }
 
-  const totalPower = tasks.map((t) => taskPower(t.difficulty)).reduce((acc, val) => acc + val)
+  const totalPower = tasks
+    .filter((t) => t.status != TaskStatus.Done)
+    .map((t) => taskPower(t.difficulty))
+    .reduce((acc, val) => acc + val)
 
   return Math.ceil(totalPower * factor)
 }

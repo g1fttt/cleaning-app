@@ -138,13 +138,14 @@ function prepareOperations(db) {
       return st.getTasks.all(args)
     },
     /**
-     * @param {{ teamID: number, bossKey: string, deadline: string }} args
+     * @param {{ teamID: number, bossKey: string, maxHP: number, deadline: string }} args
      * @returns {bool}
      */
     addRaid: (args) => {
-      // TODO: HP based on boss key, difficulty, team size, etc.
-      return st.addRaid.run({ ...args, maxHP: 100, startedAt: currentDateISO() }).changes > 0
+      return st.addRaid.run({ ...args, startedAt: currentDateISO() }).changes > 0
     },
+    // TODO: Only one raid can be active at a time.
+    //       field `id` must be removed from args.
     /**
      * @param {{ id: number, teamID: number }} args
      * @returns {Raid}
