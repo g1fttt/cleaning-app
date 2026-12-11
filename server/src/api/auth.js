@@ -27,6 +27,7 @@ const authLimiter = rateLimit({
   windowMs: 10 * MINUTE,
   max: 10,
   standardHeaders: true,
+  skip: global.shouldSkipRateLimits,
 })
 
 export const router = express.Router()

@@ -19,7 +19,7 @@ CREATE TABLE team (
 CREATE TABLE team_user (
   team_id INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
-  role    TEXT    NOT NULL CHECK (role IN ('admin', 'member')),
+  role    TEXT    NOT NULL  CHECK (role IN ('admin', 'member')),
 
   PRIMARY KEY (team_id, user_id),
 
@@ -28,16 +28,16 @@ CREATE TABLE team_user (
 ) STRICT;
 
 CREATE TABLE task (
-  id            INTEGER           PRIMARY KEY,
-  assignee_id   INTEGER,
-  team_id       INTEGER NOT NULL,
-  title         TEXT    NOT NULL,
-  difficulty    TEXT    NOT NULL  CHECK (difficulty IN ('trivial', 'easy', 'medium', 'hard')),
-  category      TEXT,
-  status        TEXT    NOT NULL  DEFAULT 'open' CHECK (status IN ('open', 'claimed', 'done')),
-  created_by    INTEGER NOT NULL,
-  created_at    TEXT    NOT NULL,
-  completed_at  TEXT,
+  id           INTEGER           PRIMARY KEY,
+  assignee_id  INTEGER,
+  team_id      INTEGER NOT NULL,
+  title        TEXT    NOT NULL,
+  difficulty   TEXT    NOT NULL  CHECK (difficulty IN ('trivial', 'easy', 'medium', 'hard')),
+  category     TEXT,
+  status       TEXT    NOT NULL  DEFAULT 'open' CHECK (status IN ('open', 'claimed', 'done')),
+  created_by   INTEGER NOT NULL,
+  created_at   TEXT    NOT NULL,
+  completed_at TEXT,
 
   FOREIGN KEY (assignee_id) REFERENCES user (id) ON DELETE RESTRICT,
   FOREIGN KEY (team_id)     REFERENCES team (id) ON DELETE CASCADE,
@@ -59,7 +59,7 @@ CREATE TABLE raid (
 
   FOREIGN KEY (team_id) REFERENCES team (id) ON DELETE CASCADE,
 
-  CONSTRAINT raid__not_is_active__has_finishing_time CHECK ((status != 'active') = (finished_at IS NOT NULL))
+  CONSTRAINT raid__is_not_active__has_finishing_time CHECK ((status != 'active') = (finished_at IS NOT NULL))
 ) STRICT;
 
 CREATE TABLE contribution (
@@ -85,6 +85,10 @@ CREATE TABLE session (
   FOREIGN KEY (user_id) REFERENCES user (id) ON DELETE CASCADE
 ) STRICT;
 
+CREATE UNIQUE INDEX raid_one_active_per_team
+ON raid (team_id)
+WHERE status = 'active';
+
 CREATE TRIGGER task_limit_update
 BEFORE UPDATE OF assignee_id, status, team_id ON task
 WHEN NEW.status = 'claimed'
@@ -97,7 +101,7 @@ BEGIN
   SELECT RAISE(ABORT, 'TASK_LIMIT_REACHED')
   WHERE (
     SELECT COUNT(*)
-    FROM TASK
+    FROM task
     WHERE team_id = NEW.team_id
       AND assignee_id = NEW.assignee_id
       AND status = 'claimed'

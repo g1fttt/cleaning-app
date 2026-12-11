@@ -48,7 +48,12 @@ function raidPreview(req, res) {
 }
 
 function getRaid(req, res) {
-  // global.db.getRaid()
+  const raid = global.db.getRaid({ teamID: req.params.teamID, userID: req.user.id })
+  if (!raid) {
+    return res.status(404).send()
+  }
+
+  return res.status(200).send(raid)
 }
 
 function chooseSuitableBoss(teamID, userID) {

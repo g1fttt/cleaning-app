@@ -144,11 +144,9 @@ function prepareOperations(db) {
     addRaid: (args) => {
       return st.addRaid.run({ ...args, startedAt: currentDateISO() }).changes > 0
     },
-    // TODO: Only one raid can be active at a time.
-    //       field `id` must be removed from args.
     /**
-     * @param {{ id: number, teamID: number }} args
-     * @returns {Raid}
+     * @param {{ teamID: number, userID: number }} args
+     * @returns {Raid | null}
      */
     getRaid: (args) => {
       return st.getRaid.get(args)
@@ -327,14 +325,18 @@ function prepareStatements(db) {
 
   const getRaid = db.prepare(`
     SELECT
-      boss_key AS bossKey,
-      max_hp AS maxHP,
-      deadline,
-      status,
-      started_at AS startedAt,
-      finished_at AS finishedAt
+      raid.id,
+      raid.boss_key AS bossKey,
+      raid.max_hp AS maxHP,
+      raid.deadline,
+      raid.status,
+      raid.started_at AS startedAt,
+      raid.finished_at AS finishedAt
     FROM raid
-    WHERE id = @id AND team_id = @teamID
+    JOIN team_user ON team_user.team_id = raid.team_id
+    WHERE team_user.user_id = @userID
+      AND raid.team_id = @teamID
+      AND raid.status = 'active'
   `)
 
   const getTeam = db.prepare(`
