@@ -64,7 +64,13 @@ export class TestHelper {
   }
 
   async createTeam(name) {
-    await this.makeRequest("/api/teams/create", "POST", { name })
+    const { data } = await this.makeRequest("/api/teams/create", "POST", { name })
+
+    return data
+  }
+
+  async joinTeam(inviteCode) {
+    await this.makeRequest("/api/teams/join", "POST", { inviteCode })
   }
 
   async registerUser(name) {

@@ -1,9 +1,11 @@
 import * as auth from "./api/auth.js"
 import * as teams from "./api/teams.js"
 import * as tasks from "./api/tasks.js"
+import * as raids from "./api/raids.js"
 import * as api from "./api/mod.js"
 
 import { MINUTE, formatError } from "./constants.js"
+import { global } from "./global.js"
 
 import { SqliteError } from "better-sqlite3"
 import zod from "zod"
@@ -27,6 +29,7 @@ export default function createExpressApp() {
       windowMs: MINUTE,
       max: 100,
       standardHeaders: true,
+      skip: global.shouldSkipRateLimits,
     }),
   )
 
@@ -36,6 +39,7 @@ export default function createExpressApp() {
   ex.use("/api/auth", auth.router)
   ex.use("/api/teams", teams.router)
   ex.use("/api/teams/:teamID/tasks", tasks.router)
+  ex.use("/api/teams/:teamID/raids", raids.router)
 
   ex.use(errorHandler)
 

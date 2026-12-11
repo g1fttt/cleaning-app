@@ -12,7 +12,7 @@ describe("Damage", () => {
   test("Calculate max HP", (t) => {
     const tasks = [{ difficulty: Difficulty.Medium }, { difficulty: Difficulty.Hard }]
 
-    t.assert.strictEqual(d.calcMaxHP(tasks), 7)
+    t.assert.strictEqual(d.calcMaxBossHP(tasks), 7)
   })
 
   test("Calculate fair share", (t) => {
