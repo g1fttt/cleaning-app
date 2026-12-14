@@ -229,6 +229,8 @@ describe("Raids", () => {
         id: 1,
         status: RaidStatus.Won,
         currentHP: 0,
+        tasksCount: 4,
+        memberCount: 2,
       })
 
       const { res: detailRes, data: detail } = await helper.makeRequest("/api/teams/1/raids/1")

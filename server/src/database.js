@@ -46,6 +46,8 @@ import fs from "node:fs"
  * @property {string} bossKey
  * @property {number} maxHP
  * @property {number} totalDamage
+ * @property {number} tasksCount
+ * @property {number} memberCount
  * @property {string} deadline
  * @property {string} status
  * @property {string} startedAt
@@ -374,6 +376,16 @@ function prepareStatements(db) {
         FROM contribution
         WHERE contribution.raid_id = raid.id
       ), 0) AS totalDamage,
+      (
+        SELECT COUNT(*)
+        FROM contribution
+        WHERE contribution.raid_id = raid.id
+      ) AS tasksCount,
+      (
+        SELECT COUNT(*)
+        FROM team_user AS tu
+        WHERE tu.team_id = raid.team_id
+      ) AS memberCount,
       raid.deadline,
       raid.status,
       raid.started_at AS startedAt,
@@ -395,6 +407,16 @@ function prepareStatements(db) {
         FROM contribution
         WHERE contribution.raid_id = raid.id
       ), 0) AS totalDamage,
+      (
+        SELECT COUNT(*)
+        FROM contribution
+        WHERE contribution.raid_id = raid.id
+      ) AS tasksCount,
+      (
+        SELECT COUNT(*)
+        FROM team_user AS tu
+        WHERE tu.team_id = raid.team_id
+      ) AS memberCount,
       raid.deadline,
       raid.status,
       raid.started_at AS startedAt,
@@ -416,6 +438,16 @@ function prepareStatements(db) {
         FROM contribution
         WHERE contribution.raid_id = raid.id
       ), 0) AS totalDamage,
+      (
+        SELECT COUNT(*)
+        FROM contribution
+        WHERE contribution.raid_id = raid.id
+      ) AS tasksCount,
+      (
+        SELECT COUNT(*)
+        FROM team_user AS tu
+        WHERE tu.team_id = raid.team_id
+      ) AS memberCount,
       raid.deadline,
       raid.status,
       raid.started_at AS startedAt,

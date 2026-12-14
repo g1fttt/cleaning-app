@@ -165,6 +165,8 @@ function formatRaidSummary(raid) {
     bossDescription: boss?.description ?? "",
     maxHP: raid.maxHP,
     currentHP,
+    tasksCount: raid.tasksCount,
+    memberCount: raid.memberCount,
     deadline: raid.deadline,
     status: raid.status,
     startedAt: raid.startedAt,
