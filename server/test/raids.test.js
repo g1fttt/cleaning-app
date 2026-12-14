@@ -1,6 +1,6 @@
 import { TestHelper } from "../helpers/tests.js"
 import { DAY, Difficulty, RaidStatus } from "../src/constants.js"
-import { bosses } from "../src/game/bosses.js"
+import { chooseBoss } from "../src/game/bosses.js"
 
 import { test, describe, before, after } from "node:test"
 
@@ -44,14 +44,17 @@ describe("Raids", () => {
   })
 
   test("Preview", async (t) => {
+    const expectedBoss = chooseBoss(4)
+
     await t.test("As admin", async (t) => {
       const { res, data } = await helper.makeRequest("/api/teams/1/raids/preview")
 
       t.assert.strictEqual(res.status, 200)
       t.assert.partialDeepStrictEqual(data, {
         maxBossHP: 8,
-        bossKey: bosses[1].key,
-        bossDescription: bosses[1].description,
+        bossKey: expectedBoss.key,
+        bossName: expectedBoss.name,
+        bossDescription: expectedBoss.description,
       })
     })
 
@@ -93,9 +96,10 @@ describe("Raids", () => {
   })
 
   test("Get", async (t) => {
+    const expectedBoss = chooseBoss(4)
     const expectedRaid = {
       id: 1,
-      bossKey: bosses[1].key,
+      bossKey: expectedBoss.key,
       maxHP: 8,
       deadline,
       status: RaidStatus.Active,

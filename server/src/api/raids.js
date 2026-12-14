@@ -1,5 +1,5 @@
 import { calcFairShare, calcMaxBossHP } from "../game/damage.js"
-import { bosses } from "../game/bosses.js"
+import { chooseBoss } from "../game/bosses.js"
 import { global } from "../global.js"
 import * as auth from "./auth.js"
 import * as teams from "./teams.js"
@@ -64,17 +64,7 @@ function chooseSuitableBoss(teamID, userID) {
 
   const maxBossHP = calcMaxBossHP(tasks)
   const fairShare = calcFairShare(maxBossHP, members.length)
+  const boss = chooseBoss(fairShare)
 
-  const find = function () {
-    for (const [bossFairShare, boss] of Object.entries(bosses)) {
-      if (fairShare <= bossFairShare) {
-        return boss
-      }
-    }
-    return Object.values(bosses).at(-1)
-  }
-
-  const boss = find()
-
-  return { maxBossHP, bossKey: boss.key, bossDescription: boss.description }
+  return { maxBossHP, bossKey: boss.key, bossName: boss.name, bossDescription: boss.description }
 }

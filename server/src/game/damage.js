@@ -25,7 +25,7 @@ export function calcMaxBossHP(tasks, factor = DEFAULT_BOSS_HP_FACTOR) {
   const totalPower = tasks
     .filter((t) => t.status !== TaskStatus.Done)
     .map((t) => taskPower(t.difficulty))
-    .reduce((acc, val) => acc + val)
+    .reduce((acc, val) => acc + val, 0)
 
   return Math.ceil(totalPower * factor)
 }
