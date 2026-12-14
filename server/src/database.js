@@ -30,12 +30,14 @@ import fs from "node:fs"
 
 /**
  * @typedef {Object} Raid
- * @property {string} bossKey,
+ * @property {number} id
+ * @property {string} bossKey
  * @property {number} maxHP
+ * @property {number} totalDamage
  * @property {string} deadline
- * @property {TaskStatus} status
+ * @property {string} status
  * @property {string} startedAt
- * @property {string} finishedAt
+ * @property {string | null} finishedAt
  */
 
 export function createDatabase(dest, opts) {
@@ -147,9 +149,26 @@ function prepareOperations(db) {
     addRaid: createAddRaidTransaction(db, st.addRaid, st.closeExpiredRaid),
     /**
      * @param {{ teamID: number, userID: number }} args
-     * @returns {Raid | null}
+     * @returns {Raid | undefined}
      */
     getRaid: createGetRaidTransaction(db, st.getRaid, st.closeExpiredRaid),
+    /**
+     * @param {{ id: number, teamID: number, userID: number }} args
+     * @returns {Raid | undefined}
+     */
+    getRaidByID: createGetRaidTransaction(db, st.getRaidByID, st.closeExpiredRaid),
+    /**
+     * @param {{ teamID: number, userID: number }} args
+     * @returns {Array<Raid>}
+     */
+    getRaidHistory: createGetRaidHistoryTransaction(db, st.getRaidHistory, st.closeExpiredRaid),
+    /**
+     * @param {{ raidID: number }} args
+     * @returns {Array<Object>}
+     */
+    getRaidTimeline: (args) => {
+      return st.getRaidTimeline.all(args)
+    },
     /**
      * @param {{ name: string, inviteCode: string, maxClaimedTasks?: number, userID: number }} args
      * @returns {number | null}
@@ -342,6 +361,11 @@ function prepareStatements(db) {
       raid.id,
       raid.boss_key AS bossKey,
       raid.max_hp AS maxHP,
+      COALESCE((
+        SELECT SUM(contribution.damage)
+        FROM contribution
+        WHERE contribution.raid_id = raid.id
+      ), 0) AS totalDamage,
       raid.deadline,
       raid.status,
       raid.started_at AS startedAt,
@@ -351,6 +375,71 @@ function prepareStatements(db) {
     WHERE team_user.user_id = @userID
       AND raid.team_id = @teamID
       AND raid.status = 'active'
+  `)
+
+  const getRaidByID = db.prepare(`
+    SELECT
+      raid.id,
+      raid.boss_key AS bossKey,
+      raid.max_hp AS maxHP,
+      COALESCE((
+        SELECT SUM(contribution.damage)
+        FROM contribution
+        WHERE contribution.raid_id = raid.id
+      ), 0) AS totalDamage,
+      raid.deadline,
+      raid.status,
+      raid.started_at AS startedAt,
+      raid.finished_at AS finishedAt
+    FROM raid
+    JOIN team_user ON team_user.team_id = raid.team_id
+    WHERE raid.id = @id
+      AND raid.team_id = @teamID
+      AND team_user.user_id = @userID
+  `)
+
+  const getRaidHistory = db.prepare(`
+    SELECT
+      raid.id,
+      raid.boss_key AS bossKey,
+      raid.max_hp AS maxHP,
+      COALESCE((
+        SELECT SUM(contribution.damage)
+        FROM contribution
+        WHERE contribution.raid_id = raid.id
+      ), 0) AS totalDamage,
+      raid.deadline,
+      raid.status,
+      raid.started_at AS startedAt,
+      raid.finished_at AS finishedAt
+    FROM raid
+    JOIN team_user ON team_user.team_id = raid.team_id
+    WHERE team_user.user_id = @userID
+      AND raid.team_id = @teamID
+      AND raid.status != 'active'
+    ORDER BY raid.finished_at DESC, raid.id DESC
+  `)
+
+  const getRaidTimeline = db.prepare(`
+    SELECT
+      contribution.id,
+      contribution.task_id AS taskID,
+      task.title AS taskTitle,
+      task.difficulty,
+      contribution.user_id AS userID,
+      user.name AS userName,
+      team_user.role AS userRole,
+      contribution.raw_power AS rawPower,
+      contribution.damage,
+      contribution.created_at AS createdAt
+    FROM contribution
+    JOIN task ON task.id = contribution.task_id
+    JOIN user ON user.id = contribution.user_id
+    LEFT JOIN team_user
+      ON team_user.team_id = task.team_id
+      AND team_user.user_id = contribution.user_id
+    WHERE contribution.raid_id = @raidID
+    ORDER BY contribution.created_at DESC, contribution.id DESC
   `)
 
   const closeExpiredRaid = db.prepare(`
@@ -479,6 +568,9 @@ function prepareStatements(db) {
     getTasks,
     addRaid,
     getRaid,
+    getRaidByID,
+    getRaidHistory,
+    getRaidTimeline,
     closeExpiredRaid,
     getTeam,
     getTeams,
@@ -554,6 +646,16 @@ function createGetRaidTransaction(db, getRaid, closeExpiredRaid) {
     closeExpiredRaid.run({ teamID: args.teamID, now })
 
     return getRaid.get(args)
+  })
+}
+
+function createGetRaidHistoryTransaction(db, getRaidHistory, closeExpiredRaid) {
+  return db.transaction((args) => {
+    const now = currentDateISO()
+
+    closeExpiredRaid.run({ teamID: args.teamID, now })
+
+    return getRaidHistory.all(args)
   })
 }
 
