@@ -11,7 +11,17 @@
     <main class="page-content raid-detail-content">
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
 
-      <div v-else-if="isLoading" class="raid-detail-loading">Loading raid details...</div>
+      <div
+        v-else-if="isLoading"
+        class="raid-detail-skeleton"
+        aria-busy="true"
+        aria-label="Loading raid details"
+      >
+        <SkeletonBlock height="164px" />
+        <SkeletonBlock height="64px" />
+        <SkeletonBlock height="64px" />
+        <SkeletonBlock height="78px" />
+      </div>
 
       <EmptyState
         v-else-if="!raid"
@@ -95,6 +105,7 @@ import ContributionRow from "@/components/raids/ContributionRow.vue"
 import RaidSummaryCard from "@/components/raids/RaidSummaryCard.vue"
 import MemberRow from "@/components/teams/MemberRow.vue"
 import EmptyState from "@/components/ui/EmptyState.vue"
+import SkeletonBlock from "@/components/ui/SkeletonBlock.vue"
 import { RaidStatus, Roles } from "@/constants"
 import { useRaidsStore } from "@/stores/raids"
 import { useTeamsStore } from "@/stores/teams"
@@ -157,10 +168,10 @@ onMounted(loadData)
   padding-top: 14px;
 }
 
-.raid-detail-loading {
-  font-size: var(--text-sm);
-  color: var(--color-text);
-  opacity: var(--opacity-muted);
+.raid-detail-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .raid-detail-section {

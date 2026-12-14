@@ -8,7 +8,7 @@
       @back="handleBack"
     />
 
-    <main class="page-content start-raid-content">
+    <main class="page-content page-content--narrow start-raid-content">
       <form class="start-raid-form" @submit.prevent="handleSubmit">
         <div class="start-raid-form__fields">
           <DeadlineSelector :model-value="selectedPreset" @update:model-value="applyPreset" />
@@ -41,7 +41,9 @@
 
           <div class="preview-section">
             <span class="preview-section__label">Raid preview</span>
+            <SkeletonBlock v-if="isLoading" height="168px" />
             <RaidPreviewCard
+              v-else
               :blocked="!canStartRaid"
               :bossKey="preview.bossKey"
               :bossDescription="preview.bossDescription"
@@ -73,6 +75,7 @@ import NavBar from "@/components/layout/NavBar.vue"
 import RaidPreviewCard from "@/components/raids/RaidPreviewCard.vue"
 import BaseButton from "@/components/ui/BaseButton.vue"
 import DeadlineSelector from "@/components/ui/DeadlineSelector.vue"
+import SkeletonBlock from "@/components/ui/SkeletonBlock.vue"
 import { DeadlinePresets, Roles } from "@/constants"
 import { useRaidsStore } from "@/stores/raids"
 import { useTasksStore } from "@/stores/tasks"

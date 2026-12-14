@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 16px;
   width: 100%;
-  max-width: calc(var(--content-max-width) - var(--page-gutter) * 2);
+  max-width: calc(var(--form-max-width) - var(--page-gutter) * 2);
   margin-inline: auto;
   padding: 20px;
   background-color: var(--color-bg);

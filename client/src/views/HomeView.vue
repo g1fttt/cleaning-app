@@ -24,8 +24,14 @@
 
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
 
-      <div v-else-if="teamsStore.isLoading && teamsStore.teams.length === 0" class="home-loading">
-        Loading teams...
+      <div
+        v-else-if="teamsStore.isLoading && teamsStore.teams.length === 0"
+        class="home-list"
+        aria-busy="true"
+        aria-label="Loading teams"
+      >
+        <SkeletonBlock height="156px" />
+        <SkeletonBlock height="118px" />
       </div>
 
       <div v-else-if="teamsStore.teams.length > 0" class="home-list">
@@ -49,6 +55,7 @@ import JoinTeamModal from "@/components/teams/JoinTeamModal.vue"
 import TeamCard from "@/components/teams/TeamCard.vue"
 import BaseButton from "@/components/ui/BaseButton.vue"
 import EmptyState from "@/components/ui/EmptyState.vue"
+import SkeletonBlock from "@/components/ui/SkeletonBlock.vue"
 import { useAuthStore } from "@/stores/auth"
 import { useTeamsStore } from "@/stores/teams"
 import { pluralize } from "@/utils/format"
@@ -128,11 +135,5 @@ onMounted(loadTeams)
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.home-loading {
-  font-size: var(--text-sm);
-  color: var(--color-text);
-  opacity: var(--opacity-muted);
 }
 </style>

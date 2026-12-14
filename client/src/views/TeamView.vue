@@ -71,8 +71,14 @@
 
         <p v-if="actionError" class="form-error" role="alert">{{ actionError }}</p>
 
-        <div v-if="tasksStore.isLoading && tasksStore.tasks.length === 0" class="team-loading">
-          Loading tasks...
+        <div
+          v-if="tasksStore.isLoading && tasksStore.tasks.length === 0"
+          class="tasks-list"
+          aria-busy="true"
+          aria-label="Loading tasks"
+        >
+          <SkeletonBlock height="140px" />
+          <SkeletonBlock height="140px" />
         </div>
 
         <div v-else-if="visibleTasks.length > 0" class="tasks-list">
@@ -194,6 +200,7 @@ import MemberRow from "@/components/teams/MemberRow.vue"
 import CompactButton from "@/components/ui/CompactButton.vue"
 import EmptyState from "@/components/ui/EmptyState.vue"
 import RaidResultBadge from "@/components/ui/RaidResultBadge.vue"
+import SkeletonBlock from "@/components/ui/SkeletonBlock.vue"
 import { Roles, TaskStatus } from "@/constants"
 import { useAuthStore } from "@/stores/auth"
 import { useRaidsStore } from "@/stores/raids"
@@ -534,12 +541,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.team-loading {
-  font-size: var(--text-sm);
-  color: var(--color-text);
-  opacity: var(--opacity-muted);
 }
 
 .party-section {

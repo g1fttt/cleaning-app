@@ -97,7 +97,7 @@ async function handleSubmit() {
 <style scoped>
 .auth-page {
   width: 100%;
-  max-width: var(--content-max-width);
+  max-width: var(--form-max-width);
   margin-inline: auto;
   padding: 72px var(--page-gutter) 48px;
 }

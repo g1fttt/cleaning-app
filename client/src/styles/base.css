@@ -69,6 +69,10 @@ a {
   padding: 20px var(--page-gutter) 48px;
 }
 
+.page-content--narrow {
+  max-width: var(--form-max-width);
+}
+
 .touch-target {
   position: relative;
 }

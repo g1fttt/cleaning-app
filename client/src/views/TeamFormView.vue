@@ -9,7 +9,7 @@
       @back="handleBack"
     />
 
-    <main class="page-content team-form-content">
+    <main class="page-content page-content--narrow team-form-content">
       <form class="team-form" @submit.prevent="handleSubmit">
         <div class="team-form__fields">
           <BaseInput

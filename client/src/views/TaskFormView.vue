@@ -8,7 +8,7 @@
       @back="handleBack"
     />
 
-    <main class="page-content task-form-content">
+    <main class="page-content page-content--narrow task-form-content">
       <form class="task-form" @submit.prevent="handleSubmit">
         <div class="task-form__fields">
           <BaseInput

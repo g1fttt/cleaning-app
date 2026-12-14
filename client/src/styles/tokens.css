@@ -24,7 +24,16 @@
   --opacity-placeholder: 0.45;
 
   --content-max-width: 480px;
+  --form-max-width: 480px;
   --page-gutter: 16px;
   --nav-height: 52px;
   --modal-top: 22vh;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --content-max-width: 640px;
+    --page-gutter: 24px;
+    --modal-top: 18vh;
+  }
 }
