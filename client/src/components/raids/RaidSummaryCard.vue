@@ -1,7 +1,7 @@
 <template>
   <section class="raid-summary">
     <div class="raid-summary__header">
-      <div class="raid-summary__placeholder" aria-hidden="true" />
+      <BossAvatar :boss-key="raid.bossKey" size="md" />
       <div class="raid-summary__meta">
         <div class="raid-summary__title-row">
           <h2 class="raid-summary__name">{{ boss.name }}</h2>
@@ -25,6 +25,7 @@
 
 <script setup>
 import { getBossInfo } from "@/bosses"
+import BossAvatar from "@/components/raids/BossAvatar.vue"
 import RaidResultBadge from "@/components/ui/RaidResultBadge.vue"
 import { RaidStatus } from "@/constants"
 import { formatDateRange, pluralize } from "@/utils/format"
@@ -80,14 +81,6 @@ const countsText = computed(
   display: flex;
   align-items: flex-start;
   gap: 12px;
-}
-
-.raid-summary__placeholder {
-  width: 56px;
-  height: 56px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-focused);
-  flex-shrink: 0;
 }
 
 .raid-summary__meta {

@@ -16,7 +16,7 @@
 
     <div v-if="team.activeRaid" class="team-card__raid">
       <div class="team-card__boss-row">
-        <div class="team-card__boss-placeholder" aria-hidden="true" />
+        <BossAvatar :boss-key="team.activeRaid.bossKey" size="sm" />
         <div class="team-card__boss-info">
           <div class="team-card__boss-header">
             <span class="team-card__boss-name">{{ boss.name }}</span>
@@ -39,6 +39,7 @@
 <script setup>
 import chevronIcon from "@/assets/icons/chevron.svg"
 import { getBossInfo } from "@/bosses"
+import BossAvatar from "@/components/raids/BossAvatar.vue"
 import HpBar from "@/components/raids/HpBar.vue"
 import RoleBadge from "@/components/ui/RoleBadge.vue"
 import { formatTimeLeft, pluralize } from "@/utils/format"
@@ -150,14 +151,6 @@ const openTasksLabel = computed(() => pluralize(props.team.openTasksCount ?? 0, 
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.team-card__boss-placeholder {
-  width: 40px;
-  height: 40px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-focused);
-  flex-shrink: 0;
 }
 
 .team-card__boss-info {

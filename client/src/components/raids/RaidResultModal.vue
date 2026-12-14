@@ -8,7 +8,7 @@
   >
     <div v-if="raid" class="result-modal__summary">
       <div class="result-modal__boss-row">
-        <div class="result-modal__placeholder" aria-hidden="true" />
+        <BossAvatar :boss-key="raid.bossKey" size="md" />
         <div class="result-modal__meta">
           <div class="result-modal__title-row">
             <span class="result-modal__boss-name">{{ boss.name }}</span>
@@ -33,6 +33,7 @@
 
 <script setup>
 import { getBossInfo } from "@/bosses"
+import BossAvatar from "@/components/raids/BossAvatar.vue"
 import HpBar from "@/components/raids/HpBar.vue"
 import BaseButton from "@/components/ui/BaseButton.vue"
 import BaseModal from "@/components/ui/BaseModal.vue"
@@ -92,14 +93,6 @@ const countsText = computed(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.result-modal__placeholder {
-  width: 56px;
-  height: 56px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-focused);
-  flex-shrink: 0;
 }
 
 .result-modal__meta {

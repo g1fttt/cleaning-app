@@ -9,7 +9,7 @@
 
   <div v-else class="preview-card">
     <div class="preview-card__header">
-      <div class="preview-card__placeholder" aria-hidden="true" />
+      <BossAvatar :boss-key="bossKey" size="md" />
       <div class="preview-card__meta">
         <div class="preview-card__title-row">
           <span class="preview-card__name">{{ boss.name }}</span>
@@ -30,6 +30,7 @@
 
 <script setup>
 import { getBossInfo } from "@/bosses"
+import BossAvatar from "@/components/raids/BossAvatar.vue"
 import { pluralize } from "@/utils/format"
 
 import { computed } from "vue"
@@ -91,14 +92,6 @@ const countsLine = computed(
   display: flex;
   align-items: flex-start;
   gap: 12px;
-}
-
-.preview-card__placeholder {
-  width: 56px;
-  height: 56px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-focused);
-  flex-shrink: 0;
 }
 
 .preview-card__meta {

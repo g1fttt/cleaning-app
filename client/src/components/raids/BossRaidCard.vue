@@ -2,7 +2,7 @@
   <section ref="cardRef" class="boss-card">
     <template v-if="raid">
       <div class="boss-card__header">
-        <div class="boss-card__placeholder" aria-hidden="true" />
+        <BossAvatar :boss-key="raid.bossKey" size="md" />
 
         <div class="boss-card__meta">
           <div class="boss-card__top-row">
@@ -57,6 +57,7 @@
 
 <script setup>
 import { getBossInfo } from "@/bosses"
+import BossAvatar from "@/components/raids/BossAvatar.vue"
 import HpBar from "@/components/raids/HpBar.vue"
 import InfoPopover from "@/components/raids/InfoPopover.vue"
 import { formatTimeLeft, pluralize } from "@/utils/format"
@@ -158,14 +159,6 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.boss-card__placeholder {
-  width: 56px;
-  height: 56px;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-focused);
-  flex-shrink: 0;
 }
 
 .boss-card__meta {
