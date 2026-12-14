@@ -26,6 +26,18 @@ import fs from "node:fs"
  * @property {string} name
  * @property {string} inviteCode
  * @property {number} maxClaimedTasks
+ * @property {string} role
+ * @property {number} memberCount
+ * @property {number} myClaimedCount
+ * @property {number} openTasksCount
+ * @property {number | null} raidID
+ * @property {string | null} raidBossKey
+ * @property {number | null} raidMaxHP
+ * @property {number} raidTotalDamage
+ * @property {string | null} raidDeadline
+ * @property {string | null} raidStatus
+ * @property {string | null} raidStartedAt
+ * @property {string | null} raidFinishedAt
  */
 
 /**
@@ -188,18 +200,14 @@ function prepareOperations(db) {
     joinTeamByInviteCode: createJoinTeamByInviteCodeTransaction(db, st.joinTeam),
     /**
      * @param {{ id: number, userID: number }} args
-     * @returns {Team}
+     * @returns {Team | undefined}
      */
-    getTeam: (args) => {
-      return st.getTeam.get(args)
-    },
+    getTeam: createGetTeamTransaction(db, st.getTeam, st.closeExpiredRaid),
     /**
      * @param {{ userID: number }} args
      * @returns {Array<Team>}
      */
-    getTeams: (args) => {
-      return st.getTeams.all(args)
-    },
+    getTeams: createGetTeamsTransaction(db, st.getTeams, st.closeExpiredUserRaids),
     /**
      * @param {{ id: number, requestUserID: number, targetUserID: number }} args
      * @returns {{ role: Roles, name: string }}
@@ -450,14 +458,58 @@ function prepareStatements(db) {
       AND deadline <= @now
   `)
 
+  const closeExpiredUserRaids = db.prepare(`
+    UPDATE raid
+    SET status = 'lost', finished_at = deadline
+    WHERE status = 'active'
+      AND deadline <= @now
+      AND team_id IN (
+        SELECT team_user.team_id
+        FROM team_user
+        WHERE team_user.user_id = @userID
+      )
+  `)
+
   const getTeam = db.prepare(`
     SELECT
       team.id,
       team.name,
       team.invite_code AS inviteCode,
-      team.max_claimed_tasks AS maxClaimedTasks
+      team.max_claimed_tasks AS maxClaimedTasks,
+      team_user.role,
+      (
+        SELECT COUNT(*)
+        FROM team_user AS tu
+        WHERE tu.team_id = team.id
+      ) AS memberCount,
+      (
+        SELECT COUNT(*)
+        FROM task
+        WHERE task.team_id = team.id
+          AND task.status = 'claimed'
+          AND task.assignee_id = @userID
+      ) AS myClaimedCount,
+      (
+        SELECT COUNT(*)
+        FROM task
+        WHERE task.team_id = team.id
+          AND task.status = 'open'
+      ) AS openTasksCount,
+      raid.id AS raidID,
+      raid.boss_key AS raidBossKey,
+      raid.max_hp AS raidMaxHP,
+      COALESCE((
+        SELECT SUM(contribution.damage)
+        FROM contribution
+        WHERE contribution.raid_id = raid.id
+      ), 0) AS raidTotalDamage,
+      raid.deadline AS raidDeadline,
+      raid.status AS raidStatus,
+      raid.started_at AS raidStartedAt,
+      raid.finished_at AS raidFinishedAt
     FROM team
-    JOIN  team_user ON team_user.team_id = team.id
+    JOIN team_user ON team_user.team_id = team.id
+    LEFT JOIN raid ON raid.team_id = team.id AND raid.status = 'active'
     WHERE team.id = @id AND team_user.user_id = @userID
   `)
 
@@ -466,9 +518,41 @@ function prepareStatements(db) {
       team.id,
       team.name,
       team.invite_code AS inviteCode,
-      team.max_claimed_tasks AS maxClaimedTasks
+      team.max_claimed_tasks AS maxClaimedTasks,
+      team_user.role,
+      (
+        SELECT COUNT(*)
+        FROM team_user AS tu
+        WHERE tu.team_id = team.id
+      ) AS memberCount,
+      (
+        SELECT COUNT(*)
+        FROM task
+        WHERE task.team_id = team.id
+          AND task.status = 'claimed'
+          AND task.assignee_id = @userID
+      ) AS myClaimedCount,
+      (
+        SELECT COUNT(*)
+        FROM task
+        WHERE task.team_id = team.id
+          AND task.status = 'open'
+      ) AS openTasksCount,
+      raid.id AS raidID,
+      raid.boss_key AS raidBossKey,
+      raid.max_hp AS raidMaxHP,
+      COALESCE((
+        SELECT SUM(contribution.damage)
+        FROM contribution
+        WHERE contribution.raid_id = raid.id
+      ), 0) AS raidTotalDamage,
+      raid.deadline AS raidDeadline,
+      raid.status AS raidStatus,
+      raid.started_at AS raidStartedAt,
+      raid.finished_at AS raidFinishedAt
     FROM team
-    JOIN  team_user ON team_user.team_id = team.id
+    JOIN team_user ON team_user.team_id = team.id
+    LEFT JOIN raid ON raid.team_id = team.id AND raid.status = 'active'
     WHERE team_user.user_id = @userID
   `)
 
@@ -572,6 +656,7 @@ function prepareStatements(db) {
     getRaidHistory,
     getRaidTimeline,
     closeExpiredRaid,
+    closeExpiredUserRaids,
     getTeam,
     getTeams,
     getTeamMember,
@@ -625,6 +710,26 @@ function createJoinTeamByInviteCodeTransaction(db, joinTeam) {
     })
 
     return joinTeamResult.changes > 0
+  })
+}
+
+function createGetTeamTransaction(db, getTeam, closeExpiredRaid) {
+  return db.transaction((args) => {
+    const now = currentDateISO()
+
+    closeExpiredRaid.run({ teamID: args.id, now })
+
+    return getTeam.get(args)
+  })
+}
+
+function createGetTeamsTransaction(db, getTeams, closeExpiredUserRaids) {
+  return db.transaction((args) => {
+    const now = currentDateISO()
+
+    closeExpiredUserRaids.run({ userID: args.userID, now })
+
+    return getTeams.all(args)
   })
 }
 

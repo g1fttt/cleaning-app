@@ -68,7 +68,16 @@ describe("Teams", () => {
 
       t.assert.strictEqual(res.status, 200)
       t.assert.partialDeepStrictEqual(data, [
-        { id: 1, name: "Best team ever", maxClaimedTasks: 4 },
+        {
+          id: 1,
+          name: "Best team ever",
+          maxClaimedTasks: 4,
+          role: Roles.Admin,
+          memberCount: 2,
+          myClaimedCount: 0,
+          openTasksCount: 0,
+          activeRaid: null,
+        },
       ])
     })
 
@@ -96,7 +105,40 @@ describe("Teams", () => {
         id: 1,
         name: "Updated team",
         maxClaimedTasks: 5,
+        role: Roles.Admin,
+        memberCount: 2,
+        myClaimedCount: 0,
+        openTasksCount: 0,
+        activeRaid: null,
       })
+    })
+
+    await t.test("Team summary reflects tasks and active raid", async (t) => {
+      await helper.makeRequest("/api/teams/1/tasks/create", "POST", {
+        title: "Wash dishes",
+        difficulty: "easy",
+      })
+      await helper.makeRequest("/api/teams/1/tasks/create", "POST", {
+        title: "Vacuum floor",
+        difficulty: "medium",
+      })
+
+      const deadline = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      const { res: raidRes } = await helper.makeRequest("/api/teams/1/raids/create", "POST", {
+        deadline,
+      })
+      t.assert.strictEqual(raidRes.status, 201)
+
+      const { res: claimRes } = await helper.makeRequest("/api/teams/1/tasks/1/claim", "POST")
+      t.assert.strictEqual(claimRes.status, 204)
+
+      const { res, data } = await helper.makeRequest("/api/teams")
+      t.assert.strictEqual(res.status, 200)
+      t.assert.strictEqual(data[0].openTasksCount, 1)
+      t.assert.strictEqual(data[0].myClaimedCount, 1)
+      t.assert.ok(data[0].activeRaid)
+      t.assert.strictEqual(data[0].activeRaid.status, "active")
+      t.assert.strictEqual(data[0].activeRaid.currentHP, data[0].activeRaid.maxHP)
     })
 
     await t.test("Get members", async (t) => {

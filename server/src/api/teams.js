@@ -1,14 +1,23 @@
-import { Roles } from "../constants.js"
+import { MINUTE, Roles } from "../constants.js"
+import { getBossByKey } from "../game/bosses.js"
 import { global } from "../global.js"
 import { NameSchema, NonEmptyStringSchema } from "./mod.js"
 import * as auth from "./auth.js"
 
 import express from "express"
+import rateLimit from "express-rate-limit"
 import zod from "zod"
 
 import crypto from "node:crypto"
 
 const INVITE_CODE_LEN = 8
+
+const joinLimiter = rateLimit({
+  windowMs: 10 * MINUTE,
+  max: 10,
+  standardHeaders: true,
+  skip: global.shouldSkipRateLimits,
+})
 
 const CreateRouteSchema = zod.object({
   name: NameSchema,
@@ -28,7 +37,7 @@ export const router = express.Router()
 router.post("/create", auth.requireAuth, createTeam)
 router.put("/:teamID/edit", auth.requireAuth, requireTeamMember, requireTeamAdmin, editTeam)
 router.delete("/:teamID/delete", auth.requireAuth, deleteTeam)
-router.post("/join", auth.requireAuth, joinTeam)
+router.post("/join", auth.requireAuth, joinLimiter, joinTeam)
 router.get("{/:teamID}", auth.requireAuth, getTeam)
 router.get("/:teamID/members", auth.requireAuth, getTeamMembers)
 
@@ -62,7 +71,7 @@ function getTeam(req, res) {
   if (!req.params.teamID) {
     const userTeams = global.db.getTeams({ userID: req.user.id })
 
-    return res.status(200).send(userTeams)
+    return res.status(200).send(userTeams.map(formatTeamSummary))
   }
 
   const userTeam = global.db.getTeam({ id: req.params.teamID, userID: req.user.id })
@@ -70,7 +79,42 @@ function getTeam(req, res) {
     return res.status(404).send()
   }
 
-  return res.status(200).send(userTeam)
+  return res.status(200).send(formatTeamSummary(userTeam))
+}
+
+function formatTeamSummary(team) {
+  let activeRaid = null
+  if (team.raidID !== null) {
+    const boss = getBossByKey(team.raidBossKey)
+    activeRaid = {
+      id: team.raidID,
+      bossKey: team.raidBossKey,
+      bossName: boss?.name ?? team.raidBossKey,
+      bossDescription: boss?.description ?? "",
+      maxHP: team.raidMaxHP,
+      currentHP: Math.max(0, roundHP(team.raidMaxHP - team.raidTotalDamage)),
+      deadline: team.raidDeadline,
+      status: team.raidStatus,
+      startedAt: team.raidStartedAt,
+      finishedAt: team.raidFinishedAt,
+    }
+  }
+
+  return {
+    id: team.id,
+    name: team.name,
+    inviteCode: team.inviteCode,
+    maxClaimedTasks: team.maxClaimedTasks,
+    role: team.role,
+    memberCount: team.memberCount,
+    myClaimedCount: team.myClaimedCount,
+    openTasksCount: team.openTasksCount,
+    activeRaid,
+  }
+}
+
+function roundHP(value) {
+  return Math.round(value * 100) / 100
 }
 
 async function joinTeam(req, res) {
