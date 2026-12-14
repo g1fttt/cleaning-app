@@ -193,10 +193,7 @@ async function loadData() {
   try {
     await Promise.all([teamsStore.loadTeam(teamID.value), tasksStore.loadTasks(teamID.value)])
 
-    preview.value = await raidsStore.loadPreview(teamID.value, {
-      openTasks: tasksStore.openTasks,
-      memberCount: memberCount.value,
-    })
+    preview.value = await raidsStore.loadPreview(teamID.value)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Failed to load raid preview"
   } finally {
@@ -220,8 +217,6 @@ async function handleSubmit() {
   try {
     await raidsStore.startRaid(teamID.value, {
       deadline: deadlineISO.value,
-      preview: preview.value,
-      memberCount: memberCount.value,
     })
     await router.push({ name: "team", params: { teamID: teamID.value } })
   } catch (error) {

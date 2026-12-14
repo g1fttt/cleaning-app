@@ -69,8 +69,10 @@ export const useTasksStore = defineStore("tasks", () => {
   }
 
   async function completeTask(teamID, taskID) {
-    await tasksApi.completeTask(teamID, taskID)
+    const result = await tasksApi.completeTask(teamID, taskID)
     await loadTasks(teamID)
+
+    return result
   }
 
   return {

@@ -83,7 +83,7 @@
             :assignee-name="memberNameByID(task.assigneeID)"
             :is-admin="isAdmin"
             :has-active-raid="Boolean(activeRaid)"
-            :expected-damage="raidsStore.expectedDamage(task.difficulty, teamsStore.members.length)"
+            :expected-damage="raidsStore.expectedDamage(task.difficulty)"
             :claim-disabled="isAtClaimLimit"
             :busy="busyTaskID !== null && busyTaskID === task.id"
             @edit="handleEditTask"
@@ -237,11 +237,9 @@ const isAtClaimLimit = computed(() => tasksStore.mineTasks.length >= maxClaimedT
 const membersCountLabel = computed(() => pluralize(teamsStore.members.length, "member"))
 const maxTasksLabel = computed(() => `Max ${pluralize(maxClaimedTasks.value, "task")}`)
 
-const isCurrentUserTired = computed(() =>
-  raidsStore.isUserTired(authStore.user?.id ?? null, teamsStore.members.length),
-)
+const isCurrentUserTired = computed(() => raidsStore.isUserTired(authStore.user?.id ?? null))
 
-const raidMemberStats = computed(() => raidsStore.memberStatsMap(teamsStore.members))
+const raidMemberStats = computed(() => raidsStore.memberStatsMap())
 
 const memberNames = computed(() => {
   const map = new Map()
@@ -399,15 +397,8 @@ function handleUnclaimTask(task) {
 
 function handleCompleteTask(task) {
   return runTaskAction(task, async () => {
-    await tasksStore.completeTask(teamID.value, task.id)
-    if (authStore.user) {
-      raidsStore.recordCompletion(teamID.value, {
-        user: authStore.user,
-        userRole: teamsStore.currentTeam?.role || Roles.Member,
-        task,
-        memberCount: teamsStore.members.length,
-      })
-    }
+    const result = await tasksStore.completeTask(teamID.value, task.id)
+    await raidsStore.handleTaskCompleted(teamID.value, result)
   })
 }
 

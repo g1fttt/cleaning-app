@@ -4,28 +4,17 @@
 
 ---
 
-## 1. Временные клиентские обходы (что потом удалить)
+## 1. Оставшиеся клиентские адаптеры
 
 ### Команды — `client/src/api/teams.js`
-- **`TEAM_OVERRIDES_KEY` (`localStorage`)**:
-  - `POST /api/teams/create` пока не принимает `maxClaimedTasks`, а роута редактирования команды (`PUT /api/teams/:teamID`) ещё нет.
-  - Клиент временно хранит локальный патч `{ name, maxClaimedTasks }` в `localStorage` и накладывает его поверх ответа сервера (`applyTeamOverride`).
-  - **Как убрать:** добавить `maxClaimedTasks` в `/teams/create` и роут `PUT /api/teams/:teamID/edit`, удалить `readTeamOverrides` / `saveTeamOverride` / `removeTeamOverride` / `applyTeamOverride` и заменить тело `updateTeam` на `apiRequest`.
 - **`enrichTeamSummary` (дополнительные запросы на карточку команды)**:
-  - `GET /api/teams` возвращает только `{ id, name, inviteCode, maxClaimedTasks }`, поэтому клиент догружает `role`, `memberCount`, `myClaimedCount`, `openTasksCount` и `activeRaid` параллельными запросами к `/members`, `/tasks` и `/raids`.
+  - `GET /api/teams` возвращает `{ id, name, inviteCode, maxClaimedTasks }`, поэтому клиент догружает `role`, `memberCount`, `myClaimedCount`, `openTasksCount` и `activeRaid` параллельными запросами к `/members`, `/tasks` и `/raids`.
 
 ### Задачи — `TaskCard.vue`
-- В карточке выполненной задачи (`Done`) часть `~ −N HP` отображается, если сервер вернёт поле `task.damage` (из таблицы `contribution`).
+- В карточке выполненной задачи (`Done`) часть `~ −N HP` отображается из поля `task.damage`, возвращаемого сервером (`contribution.damage`).
 
 ### Рейды — `client/src/api/raids.js`
-- **`RAIDS_STORAGE_KEY` (`localStorage`) и локальный расчёт урона**:
-  - Все методы сначала обращаются к реальным роутам, совместимым с веткой `main`:
-    - `GET /api/teams/:teamID/raids/preview` (`{ maxBossHP, bossKey, bossDescription }`)
-    - `POST /api/teams/:teamID/raids/create` (`{ deadline }`)
-    - `GET /api/teams/:teamID/raids` (`{ id, bossKey, maxHP, deadline, status, startedAt, finishedAt }`)
-    - `GET /api/teams/:teamID/raids/history` и `GET /api/teams/:teamID/raids/:raidID`
-  - При `404` (пока ветка `main` не смержена или отсутствуют расширенные поля `currentHP`, `history`, `timeline`, `contributions`) используется локальный fallback в `localStorage` с той же математикой урона (`k = 0.8`, `α = 0.25`, `base = 1/2/3/5`), ленивым закрытием дедлайна и каталогом боссов из `client/src/bosses.js`.
-  - **Как убрать:** когда на сервере появятся расчёт `currentHP` / вкладов, история рейдов и детали рейда, удалить `readRaidStore` / `writeRaidStore` / `computeLocalPreview` / `recordRaidContribution` и оставить прямые вызовы `apiRequest`.
+- Работает напрямую с серверными роутами (`/preview`, `/create`, `/`, `/history`, `/:raidID`), без `localStorage`-заглушек. Локально оставлена только чистая функция `calcIncrementalDamage` для предпросмотра ожидаемого урона на кнопке `Complete` до клика.
 
 ---
 

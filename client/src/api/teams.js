@@ -2,50 +2,11 @@ import { apiRequest } from "./http"
 import { fetchActiveRaid } from "./raids"
 import { Roles, TaskStatus } from "@/constants"
 
-const TEAM_OVERRIDES_KEY = "cleaning_app_team_overrides_v1"
-
-function readTeamOverrides() {
-  try {
-    return JSON.parse(localStorage.getItem(TEAM_OVERRIDES_KEY) || "{}")
-  } catch {
-    return {}
-  }
-}
-
-function saveTeamOverride(teamID, patch) {
-  const overrides = readTeamOverrides()
-  overrides[teamID] = { ...overrides[teamID], ...patch }
-  localStorage.setItem(TEAM_OVERRIDES_KEY, JSON.stringify(overrides))
-}
-
-function removeTeamOverride(teamID) {
-  const overrides = readTeamOverrides()
-  delete overrides[teamID]
-  localStorage.setItem(TEAM_OVERRIDES_KEY, JSON.stringify(overrides))
-}
-
-function applyTeamOverride(team) {
-  const override = readTeamOverrides()[team.id]
-  if (!override) {
-    return team
-  }
-
-  return { ...team, ...override }
-}
-
-async function fetchActiveRaidIfAvailable(teamID) {
-  const { activeRaid } = await fetchActiveRaid(teamID)
-
-  return activeRaid
-}
-
-async function enrichTeamSummary(rawTeam, currentUserID) {
-  const team = applyTeamOverride(rawTeam)
-
+async function enrichTeamSummary(team, currentUserID) {
   const [members, tasks, activeRaid] = await Promise.all([
     apiRequest(`/teams/${team.id}/members`).catch(() => []),
     apiRequest(`/teams/${team.id}/tasks`).catch(() => []),
-    fetchActiveRaidIfAvailable(team.id),
+    fetchActiveRaid(team.id).catch(() => null),
   ])
 
   const membership = members.find((member) => member.id === currentUserID)
@@ -80,28 +41,18 @@ export function fetchTeamMembers(teamID) {
   return apiRequest(`/teams/${teamID}/members`)
 }
 
-export async function createTeam({ name, maxClaimedTasks }) {
-  const created = await apiRequest("/teams/create", {
+export function createTeam({ name, maxClaimedTasks }) {
+  return apiRequest("/teams/create", {
     method: "POST",
-    body: { name },
+    body: { name, maxClaimedTasks },
   })
-
-  if (maxClaimedTasks && maxClaimedTasks !== 3) {
-    const teams = await apiRequest("/teams")
-    const matched = teams.find((team) => team.inviteCode === created?.inviteCode)
-    if (matched) {
-      saveTeamOverride(matched.id, { maxClaimedTasks })
-    }
-  }
-
-  return created
 }
 
-export async function updateTeam(teamID, { name, maxClaimedTasks }) {
-  // Temporary client overlay until PUT /api/teams/:teamID is added on the server.
-  saveTeamOverride(teamID, { name, maxClaimedTasks })
-
-  return { id: Number(teamID), name, maxClaimedTasks }
+export function updateTeam(teamID, { name, maxClaimedTasks }) {
+  return apiRequest(`/teams/${teamID}/edit`, {
+    method: "PUT",
+    body: { name, maxClaimedTasks },
+  })
 }
 
 export function joinTeamByCode(inviteCode) {
@@ -111,7 +62,6 @@ export function joinTeamByCode(inviteCode) {
   })
 }
 
-export async function deleteTeam(teamID) {
-  await apiRequest(`/teams/${teamID}/delete`, { method: "DELETE" })
-  removeTeamOverride(teamID)
+export function deleteTeam(teamID) {
+  return apiRequest(`/teams/${teamID}/delete`, { method: "DELETE" })
 }

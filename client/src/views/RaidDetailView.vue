@@ -90,7 +90,6 @@
 </template>
 
 <script setup>
-import { summarizeRaidMembers } from "@/api/raids"
 import NavBar from "@/components/layout/NavBar.vue"
 import ContributionRow from "@/components/raids/ContributionRow.vue"
 import RaidSummaryCard from "@/components/raids/RaidSummaryCard.vue"
@@ -121,16 +120,7 @@ const teamRole = computed(() => teamsStore.currentTeam?.role || Roles.Member)
 const isWon = computed(() => raid.value?.status === RaidStatus.Won)
 const timeline = computed(() => raid.value?.timeline ?? [])
 
-const contributions = computed(() => {
-  if (!raid.value) {
-    return []
-  }
-  if (Array.isArray(raid.value.contributions)) {
-    return raid.value.contributions
-  }
-
-  return summarizeRaidMembers(raid.value, teamsStore.members).sort((a, b) => b.damage - a.damage)
-})
+const contributions = computed(() => raid.value?.contributions ?? [])
 
 const memberCount = computed(() =>
   Math.max(1, raid.value?.memberCount ?? contributions.value.length),

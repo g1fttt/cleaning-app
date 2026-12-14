@@ -1,5 +1,5 @@
 import * as raidsApi from "@/api/raids"
-import { DifficultyBasePower } from "@/constants"
+import { DifficultyBasePower, RaidStatus } from "@/constants"
 import { useAuthStore } from "@/stores/auth"
 
 import { defineStore } from "pinia"
@@ -16,44 +16,35 @@ export const useRaidsStore = defineStore("raids", () => {
 
   const currentUserID = computed(() => authStore.user?.id ?? null)
 
-  function getUserRawPower(userID) {
+  function getUserContribution(userID) {
     if (!activeRaid.value || userID == null) {
-      return 0
+      return null
     }
 
-    return (activeRaid.value.timeline ?? [])
-      .filter((entry) => entry.userID === userID)
-      .reduce((sum, entry) => sum + entry.rawPower, 0)
+    return (activeRaid.value.contributions ?? []).find((entry) => entry.id === userID) ?? null
   }
 
-  function isUserTired(userID, memberCount) {
-    if (!activeRaid.value || userID == null) {
-      return false
-    }
-
-    const fairShare =
-      activeRaid.value.maxHP / Math.max(1, memberCount || activeRaid.value.memberCount || 1)
-
-    return getUserRawPower(userID) >= fairShare
+  function isUserTired(userID) {
+    return Boolean(getUserContribution(userID)?.isTired)
   }
 
-  function expectedDamage(difficulty, memberCount) {
+  function expectedDamage(difficulty) {
     const base = DifficultyBasePower[difficulty] ?? 1
     if (!activeRaid.value || currentUserID.value == null) {
       return base
     }
 
     const fairShare =
-      activeRaid.value.maxHP / Math.max(1, memberCount || activeRaid.value.memberCount || 1)
-    const rawBefore = getUserRawPower(currentUserID.value)
+      activeRaid.value.fairShare ??
+      activeRaid.value.maxHP / Math.max(1, activeRaid.value.memberCount || 1)
+    const rawBefore = getUserContribution(currentUserID.value)?.rawPower ?? 0
 
     return raidsApi.calcIncrementalDamage(rawBefore, base, fairShare)
   }
 
-  function memberStatsMap(members) {
-    const stats = raidsApi.summarizeRaidMembers(activeRaid.value, members)
+  function memberStatsMap() {
     const map = new Map()
-    for (const item of stats) {
+    for (const item of activeRaid.value?.contributions ?? []) {
       map.set(item.id, item)
     }
 
@@ -61,10 +52,11 @@ export const useRaidsStore = defineStore("raids", () => {
   }
 
   async function loadTeamRaids(teamID) {
+    const prevActiveID = activeRaid.value?.id ?? null
     isLoading.value = true
 
     try {
-      const [{ activeRaid: loadedActive, expiredRaid }, loadedHistory] = await Promise.all([
+      const [loadedActive, loadedHistory] = await Promise.all([
         raidsApi.fetchActiveRaid(teamID),
         raidsApi.fetchRaidHistory(teamID),
       ])
@@ -72,23 +64,26 @@ export const useRaidsStore = defineStore("raids", () => {
       activeRaid.value = loadedActive
       history.value = loadedHistory
 
-      if (expiredRaid) {
-        pendingResultRaid.value = expiredRaid
+      if (prevActiveID && !loadedActive) {
+        const finished = loadedHistory.find((item) => item.id === prevActiveID)
+        if (finished) {
+          pendingResultRaid.value = finished
+        }
       }
     } finally {
       isLoading.value = false
     }
   }
 
-  async function loadPreview(teamID, options) {
-    return raidsApi.fetchRaidPreview(teamID, options)
+  function loadPreview(teamID) {
+    return raidsApi.fetchRaidPreview(teamID)
   }
 
-  async function startRaid(teamID, payload) {
-    const raid = await raidsApi.createRaid(teamID, payload)
-    activeRaid.value = raid
+  async function startRaid(teamID, { deadline }) {
+    await raidsApi.createRaid(teamID, { deadline })
+    activeRaid.value = await raidsApi.fetchActiveRaid(teamID)
 
-    return raid
+    return activeRaid.value
   }
 
   async function loadRaidDetail(teamID, raidID) {
@@ -103,24 +98,18 @@ export const useRaidsStore = defineStore("raids", () => {
     }
   }
 
-  function recordCompletion(teamID, { user, userRole, task, memberCount }) {
-    const result = raidsApi.recordRaidContribution(teamID, {
-      user,
-      userRole,
-      task,
-      memberCount,
-    })
+  async function handleTaskCompleted(teamID, completionResult) {
+    const prevActiveID = activeRaid.value?.id ?? null
+    await loadTeamRaids(teamID)
 
-    activeRaid.value = result.activeRaid
-    if (result.finishedRaid) {
-      history.value = [
-        result.finishedRaid,
-        ...history.value.filter((r) => r.id !== result.finishedRaid.id),
-      ]
-      pendingResultRaid.value = result.finishedRaid
+    if (completionResult?.raidStatus === RaidStatus.Won && !pendingResultRaid.value) {
+      const wonRaid =
+        (prevActiveID ? history.value.find((item) => item.id === prevActiveID) : null) ??
+        history.value[0]
+      if (wonRaid) {
+        pendingResultRaid.value = wonRaid
+      }
     }
-
-    return result
   }
 
   function dismissResultModal() {
@@ -140,7 +129,7 @@ export const useRaidsStore = defineStore("raids", () => {
     loadPreview,
     startRaid,
     loadRaidDetail,
-    recordCompletion,
+    handleTaskCompleted,
     dismissResultModal,
   }
 })
