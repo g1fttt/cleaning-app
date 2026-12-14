@@ -1,40 +1,11 @@
 import { apiRequest } from "./http"
-import { fetchActiveRaid } from "./raids"
-import { Roles, TaskStatus } from "@/constants"
 
-async function enrichTeamSummary(team, currentUserID) {
-  const [members, tasks, activeRaid] = await Promise.all([
-    apiRequest(`/teams/${team.id}/members`).catch(() => []),
-    apiRequest(`/teams/${team.id}/tasks`).catch(() => []),
-    fetchActiveRaid(team.id).catch(() => null),
-  ])
-
-  const membership = members.find((member) => member.id === currentUserID)
-  const myClaimedCount = tasks.filter(
-    (task) => task.status === TaskStatus.Claimed && task.assigneeID === currentUserID,
-  ).length
-  const openTasksCount = tasks.filter((task) => task.status === TaskStatus.Open).length
-
-  return {
-    ...team,
-    role: membership?.role ?? Roles.Member,
-    memberCount: members.length,
-    myClaimedCount,
-    openTasksCount,
-    activeRaid,
-  }
+export function fetchTeams() {
+  return apiRequest("/teams")
 }
 
-export async function fetchTeams(currentUserID) {
-  const teams = await apiRequest("/teams")
-
-  return Promise.all(teams.map((team) => enrichTeamSummary(team, currentUserID)))
-}
-
-export async function fetchTeam(teamID, currentUserID) {
-  const team = await apiRequest(`/teams/${teamID}`)
-
-  return enrichTeamSummary(team, currentUserID)
+export function fetchTeam(teamID) {
+  return apiRequest(`/teams/${teamID}`)
 }
 
 export function fetchTeamMembers(teamID) {

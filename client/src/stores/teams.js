@@ -1,12 +1,9 @@
 import * as teamsApi from "@/api/teams"
-import { useAuthStore } from "@/stores/auth"
 
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
 export const useTeamsStore = defineStore("teams", () => {
-  const authStore = useAuthStore()
-
   const teams = ref([])
   const currentTeam = ref(null)
   const members = ref([])
@@ -20,7 +17,7 @@ export const useTeamsStore = defineStore("teams", () => {
     isLoading.value = true
 
     try {
-      teams.value = await teamsApi.fetchTeams(authStore.user?.id)
+      teams.value = await teamsApi.fetchTeams()
     } finally {
       isLoading.value = false
     }
@@ -33,7 +30,7 @@ export const useTeamsStore = defineStore("teams", () => {
 
     try {
       const [team, teamMembers] = await Promise.all([
-        teamsApi.fetchTeam(teamID, authStore.user?.id),
+        teamsApi.fetchTeam(teamID),
         teamsApi.fetchTeamMembers(teamID),
       ])
 
