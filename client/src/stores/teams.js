@@ -26,8 +26,10 @@ export const useTeamsStore = defineStore("teams", () => {
     }
   }
 
-  async function loadTeam(teamID) {
-    isLoading.value = true
+  async function loadTeam(teamID, { silent = false } = {}) {
+    if (!silent) {
+      isLoading.value = true
+    }
 
     try {
       const [team, teamMembers] = await Promise.all([
@@ -40,7 +42,9 @@ export const useTeamsStore = defineStore("teams", () => {
 
       return team
     } finally {
-      isLoading.value = false
+      if (!silent) {
+        isLoading.value = false
+      }
     }
   }
 

@@ -29,13 +29,17 @@ export const useTasksStore = defineStore("tasks", () => {
 
   const doneTasks = computed(() => tasks.value.filter((task) => task.status === TaskStatus.Done))
 
-  async function loadTasks(teamID) {
-    isLoading.value = true
+  async function loadTasks(teamID, { silent = false } = {}) {
+    if (!silent) {
+      isLoading.value = true
+    }
 
     try {
       tasks.value = await tasksApi.fetchTasks(teamID)
     } finally {
-      isLoading.value = false
+      if (!silent) {
+        isLoading.value = false
+      }
     }
   }
 

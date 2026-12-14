@@ -211,6 +211,8 @@ const teamsStore = useTeamsStore()
 const tasksStore = useTasksStore()
 const raidsStore = useRaidsStore()
 
+const POLL_INTERVAL_MS = 4000
+
 const activeFilter = ref("mine")
 const errorMessage = ref("")
 const actionError = ref("")
@@ -218,6 +220,8 @@ const busyTaskID = ref(null)
 const isCodeCopied = ref(false)
 const damagePopups = ref([])
 let copyTimerID = null
+let pollTimerID = null
+let isPolling = false
 let nextPopupID = 1
 const popupTimers = new Map()
 
@@ -420,11 +424,45 @@ function handleCompleteTask(task) {
   })
 }
 
+async function pollData() {
+  if (isPolling || busyTaskID.value !== null || document.visibilityState === "hidden") {
+    return
+  }
+
+  isPolling = true
+  const currentID = teamID.value
+
+  try {
+    await Promise.all([
+      teamsStore.loadTeam(currentID, { silent: true }),
+      tasksStore.loadTasks(currentID, { silent: true }),
+      raidsStore.loadTeamRaids(currentID, { silent: true }),
+    ])
+  } catch {
+    // Keep current UI state on transient background polling errors
+  } finally {
+    isPolling = false
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === "visible") {
+    pollData()
+  }
+}
+
 watch(teamID, loadData)
-onMounted(loadData)
+
+onMounted(() => {
+  loadData()
+  pollTimerID = setInterval(pollData, POLL_INTERVAL_MS)
+  document.addEventListener("visibilitychange", handleVisibilityChange)
+})
 
 onBeforeUnmount(() => {
   clearTimeout(copyTimerID)
+  clearInterval(pollTimerID)
+  document.removeEventListener("visibilitychange", handleVisibilityChange)
   for (const timerID of popupTimers.values()) {
     clearTimeout(timerID)
   }

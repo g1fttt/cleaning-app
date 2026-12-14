@@ -9,6 +9,7 @@ export const useRaidsStore = defineStore("raids", () => {
   const authStore = useAuthStore()
 
   const activeRaid = ref(null)
+  const activeTeamID = ref(null)
   const history = ref([])
   const currentRaidDetail = ref(null)
   const pendingResultRaid = ref(null)
@@ -51,9 +52,13 @@ export const useRaidsStore = defineStore("raids", () => {
     return map
   }
 
-  async function loadTeamRaids(teamID) {
-    const prevActiveID = activeRaid.value?.id ?? null
-    isLoading.value = true
+  async function loadTeamRaids(teamID, { silent = false } = {}) {
+    const normalizedTeamID = String(teamID)
+    const isSameTeam = activeTeamID.value === normalizedTeamID
+    const prevActiveID = isSameTeam ? (activeRaid.value?.id ?? null) : null
+    if (!silent) {
+      isLoading.value = true
+    }
 
     try {
       const [loadedActive, loadedHistory] = await Promise.all([
@@ -61,6 +66,7 @@ export const useRaidsStore = defineStore("raids", () => {
         raidsApi.fetchRaidHistory(teamID),
       ])
 
+      activeTeamID.value = normalizedTeamID
       activeRaid.value = loadedActive
       history.value = loadedHistory
 
@@ -71,7 +77,9 @@ export const useRaidsStore = defineStore("raids", () => {
         }
       }
     } finally {
-      isLoading.value = false
+      if (!silent) {
+        isLoading.value = false
+      }
     }
   }
 
