@@ -1,5 +1,7 @@
 <template>
   <section ref="cardRef" class="boss-card">
+    <DamagePopup :items="damagePopups" />
+
     <template v-if="raid">
       <div class="boss-card__header">
         <BossAvatar :boss-key="raid.bossKey" size="md" />
@@ -58,6 +60,7 @@
 <script setup>
 import { getBossInfo } from "@/bosses"
 import BossAvatar from "@/components/raids/BossAvatar.vue"
+import DamagePopup from "@/components/raids/DamagePopup.vue"
 import HpBar from "@/components/raids/HpBar.vue"
 import InfoPopover from "@/components/raids/InfoPopover.vue"
 import { formatTimeLeft, pluralize } from "@/utils/format"
@@ -84,6 +87,10 @@ const props = defineProps({
   memberCount: {
     type: Number,
     default: 0,
+  },
+  damagePopups: {
+    type: Array,
+    default: () => [],
   },
 })
 
@@ -146,6 +153,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .boss-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;

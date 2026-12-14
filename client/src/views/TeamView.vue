@@ -16,6 +16,7 @@
         :is-fatigued="isCurrentUserTired"
         :open-tasks-count="tasksStore.openTasks.length"
         :member-count="teamsStore.members.length"
+        :damage-popups="damagePopups"
         @start-raid="handleStartRaid"
       />
 
@@ -215,7 +216,10 @@ const errorMessage = ref("")
 const actionError = ref("")
 const busyTaskID = ref(null)
 const isCodeCopied = ref(false)
+const damagePopups = ref([])
 let copyTimerID = null
+let nextPopupID = 1
+const popupTimers = new Map()
 
 const teamID = computed(() => String(route.params.teamID))
 
@@ -395,9 +399,23 @@ function handleUnclaimTask(task) {
   return runTaskAction(task, () => tasksStore.unclaimTask(teamID.value, task.id))
 }
 
+function pushDamagePopup(damage, isTired) {
+  const id = nextPopupID++
+  damagePopups.value = [...damagePopups.value, { id, damage, isTired: Boolean(isTired) }]
+
+  const timerID = setTimeout(() => {
+    damagePopups.value = damagePopups.value.filter((item) => item.id !== id)
+    popupTimers.delete(id)
+  }, 1450)
+  popupTimers.set(id, timerID)
+}
+
 function handleCompleteTask(task) {
   return runTaskAction(task, async () => {
     const result = await tasksStore.completeTask(teamID.value, task.id)
+    if (result && result.damage > 0) {
+      pushDamagePopup(result.damage, result.isTired)
+    }
     await raidsStore.handleTaskCompleted(teamID.value, result)
   })
 }
@@ -407,6 +425,10 @@ onMounted(loadData)
 
 onBeforeUnmount(() => {
   clearTimeout(copyTimerID)
+  for (const timerID of popupTimers.values()) {
+    clearTimeout(timerID)
+  }
+  popupTimers.clear()
 })
 </script>
 
