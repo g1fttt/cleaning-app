@@ -7,7 +7,9 @@ import * as teams from "./teams.js"
 import express from "express"
 import zod from "zod"
 
-const CreateRaid = zod.object({ deadline: zod.iso.datetime() })
+const CreateRaid = zod.object({
+  deadline: zod.iso.datetime().transform((d) => new Date(d).toISOString()),
+})
 
 export const router = express.Router({ mergeParams: true })
 router.post(

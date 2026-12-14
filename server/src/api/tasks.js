@@ -98,7 +98,11 @@ function unclaimTask(req, res) {
 }
 
 function completeTask(req, res) {
-  const result = global.db.completeTask({ id: req.params.taskID, userID: req.user.id })
+  const result = global.db.completeTask({
+    id: req.params.taskID,
+    teamID: req.params.teamID,
+    userID: req.user.id,
+  })
   if (!result) {
     return res.status(409).send()
   }

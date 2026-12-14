@@ -135,3 +135,18 @@ BEGIN
       AND status = 'done'
   );
 END;
+
+CREATE TRIGGER raid_win_on_contribution
+  AFTER INSERT ON contribution
+  WHEN NEW.raid_id IS NOT NULL
+  BEGIN
+    UPDATE raid
+    SET status = 'won', finished_at = NEW.created_at
+    WHERE id = NEW.raid_id
+      AND status = 'active'
+      AND (
+        SELECT COALESCE(SUM(damage), 0)
+        FROM contribution
+        WHERE raid_id = NEW.raid_id
+      ) >= max_hp - 1e-9;
+END;

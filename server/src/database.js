@@ -1,4 +1,5 @@
 import { DAY, Roles } from "./constants.js"
+import { calcTaskDamage, taskPower, calcFairShare } from "./game/damage.js"
 
 import Database from "better-sqlite3"
 
@@ -142,16 +143,12 @@ function prepareOperations(db) {
      * @param {{ teamID: number, bossKey: string, maxHP: number, deadline: string }} args
      * @returns {bool}
      */
-    addRaid: (args) => {
-      return st.addRaid.run({ ...args, startedAt: currentDateISO() }).changes > 0
-    },
+    addRaid: createAddRaidTransaction(db, st.addRaid, st.closeExpiredRaid),
     /**
      * @param {{ teamID: number, userID: number }} args
      * @returns {Raid | null}
      */
-    getRaid: (args) => {
-      return st.getRaid.get(args)
-    },
+    getRaid: createGetRaidTransaction(db, st.getRaid, st.closeExpiredRaid),
     /**
      * @param {{ name: string, inviteCode: string, userID: number }} args
      * @returns {bool}
@@ -229,10 +226,10 @@ function prepareOperations(db) {
       return result.changes > 0
     },
     /**
-     * @param {{ id: number, userID: number }} args
+     * @param {{ id: number, teamID: number, userID: number }} args
      * @returns {bool}
      */
-    completeTask: createCompleteTaskTransaction(db),
+    completeTask: createCompleteTaskTransaction(db, st.getTeamMembers, st.closeExpiredRaid),
     /**
      * @param {{ idHash: string, userID: number }} args
      * @returns {{ maxAge: number }}
@@ -339,6 +336,14 @@ function prepareStatements(db) {
     WHERE team_user.user_id = @userID
       AND raid.team_id = @teamID
       AND raid.status = 'active'
+  `)
+
+  const closeExpiredRaid = db.prepare(`
+    UPDATE raid
+    SET status = 'lost', finished_at = deadline
+    WHERE team_id = @teamID
+      AND status = 'active'
+      AND deadline <= @now
   `)
 
   const getTeam = db.prepare(`
@@ -453,6 +458,7 @@ function prepareStatements(db) {
     getTasks,
     addRaid,
     getRaid,
+    closeExpiredRaid,
     getTeam,
     getTeams,
     getTeamMember,
@@ -489,18 +495,42 @@ function createJoinTeamByInviteCodeTransaction(db, joinTeam) {
   const findTeamByInviteCode = db.prepare("SELECT id FROM team WHERE invite_code = @inviteCode")
 
   return db.transaction((args) => {
-    const foundTeam = findTeamByInviteCode.get({ inviteCode: args.inviteCode })
-    if (!foundTeam) {
+    const team = findTeamByInviteCode.get({ inviteCode: args.inviteCode })
+    if (!team) {
       return false
     }
 
-    const joinTeamResult = joinTeam.run({ teamID, userID: args.userID, role: Roles.Member })
+    const joinTeamResult = joinTeam.run({
+      teamID: team.id,
+      userID: args.userID,
+      role: Roles.Member,
+    })
 
     return joinTeamResult.changes > 0
   })
 }
 
-function createCompleteTaskTransaction(db) {
+function createAddRaidTransaction(db, addRaid, closeExpiredRaid) {
+  return db.transaction((args) => {
+    const now = currentDateISO()
+
+    closeExpiredRaid.run({ teamID: args.teamID, now })
+
+    return addRaid.run({ ...args, startedAt: now }).changes > 0
+  })
+}
+
+function createGetRaidTransaction(db, getRaid, closeExpiredRaid) {
+  return db.transaction((args) => {
+    const now = currentDateISO()
+
+    closeExpiredRaid.run({ teamID: args.teamID, now })
+
+    return getRaid.get(args)
+  })
+}
+
+function createCompleteTaskTransaction(db, getTeamMembers, closeExpiredRaid) {
   const insertContribution = db.prepare(`
     INSERT INTO contribution (user_id, task_id, raid_id, raw_power, damage, created_at)
     VALUES (@userID, @taskID, @raidID, @rawPower, @damage, @createdAt)
@@ -509,11 +539,27 @@ function createCompleteTaskTransaction(db) {
   const markTaskDone = db.prepare(`
     UPDATE task
     SET status = 'done', completed_at = @completedAt
-    WHERE id = @id AND status = 'claimed' AND assignee_id = @assigneeID
+    WHERE id = @id
+      AND status = 'claimed'
+      AND assignee_id = @assigneeID
+      AND team_id = @teamID
   `)
 
-  const selectRaidID = db.prepare(`
-    SELECT raid.id AS raidID FROM task
+  const countRaidPower = db.prepare(`
+    SELECT
+      COALESCE(SUM(raw_power), 0) AS totalRawPower
+    FROM contribution
+    WHERE raid_id = @raidID
+      AND user_id = @userID
+  `)
+
+  const selectTaskInfo = db.prepare(`
+    SELECT
+      raid.id AS raidID,
+      raid.max_hp as maxBossHP,
+      raid.deadline,
+      task.difficulty
+    FROM task
     LEFT JOIN raid ON raid.team_id = task.team_id AND raid.status = 'active'
     WHERE task.id = @taskID
   `)
@@ -524,22 +570,39 @@ function createCompleteTaskTransaction(db) {
     const markTaskDoneResult = markTaskDone.run({
       id: args.id,
       assigneeID: args.userID,
+      teamID: args.teamID,
       completedAt: now,
     })
 
-    const selectRaidIDResult = selectRaidID.get({ taskID: args.id })
-    const damage = 1337 // TODO: Damage module
+    const hasCompleted = markTaskDoneResult.changes > 0
+    if (!hasCompleted) {
+      return false
+    }
+
+    closeExpiredRaid.run({ teamID: args.teamID, now })
+
+    const taskInfo = selectTaskInfo.get({ taskID: args.id })
+    const rawPower = taskPower(taskInfo.difficulty)
+
+    let damage = 0
+
+    if (taskInfo.raidID !== null) {
+      const members = getTeamMembers.all({ id: args.teamID, userID: args.userID })
+      const fairShare = calcFairShare(taskInfo.maxBossHP, members.length)
+      const raidPower = countRaidPower.get({ raidID: taskInfo.raidID, userID: args.userID })
+      damage = calcTaskDamage(raidPower.totalRawPower, rawPower, fairShare)
+    }
 
     insertContribution.run({
       taskID: args.id,
       userID: args.userID,
-      raidID: selectRaidIDResult.raidID,
-      rawPower: damage, // TODO
-      damage: damage, // TODO
+      raidID: taskInfo.raidID,
+      rawPower,
+      damage,
       createdAt: now,
     })
 
-    return markTaskDoneResult.changes > 0
+    return hasCompleted
   })
 }
 
