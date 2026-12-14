@@ -100,8 +100,15 @@ describe("Tasks", () => {
     const { res: claimRes } = await helper.makeRequest("/api/teams/1/tasks/1/claim", "POST")
     t.assert.strictEqual(claimRes.status, 204)
 
-    const { res: completeRes } = await helper.makeRequest("/api/teams/1/tasks/1/complete", "POST")
-    t.assert.strictEqual(completeRes.status, 204)
+    const { res: completeRes, data } = await helper.makeRequest(
+      "/api/teams/1/tasks/1/complete",
+      "POST",
+    )
+    t.assert.strictEqual(completeRes.status, 200)
+    t.assert.deepStrictEqual(data, { damage: 0, isTired: false, raidStatus: null })
+
+    const { data: task } = await helper.makeRequest("/api/teams/1/tasks/1")
+    t.assert.strictEqual(task.damage, 0)
   })
 
   test("Claim, unclaim and try to complete", async (t) => {

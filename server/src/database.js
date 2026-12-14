@@ -142,7 +142,7 @@ function prepareOperations(db) {
     },
     /**
      * @param {{ teamID: number, bossKey: string, maxHP: number, deadline: string }} args
-     * @returns {bool}
+     * @returns {number | null}
      */
     addRaid: createAddRaidTransaction(db, st.addRaid, st.closeExpiredRaid),
     /**
@@ -235,7 +235,7 @@ function prepareOperations(db) {
     },
     /**
      * @param {{ id: number, teamID: number, userID: number }} args
-     * @returns {bool}
+     * @returns {{ damage: number, isTired: boolean, raidStatus: string | null } | null}
      */
     completeTask: createCompleteTaskTransaction(db, st.getTeamMembers, st.closeExpiredRaid),
     /**
@@ -542,7 +542,8 @@ function createAddRaidTransaction(db, addRaid, closeExpiredRaid) {
 
     closeExpiredRaid.run({ teamID: args.teamID, now })
 
-    return addRaid.run({ ...args, startedAt: now }).changes > 0
+    const result = addRaid.run({ ...args, startedAt: now })
+    return result.changes > 0 ? Number(result.lastInsertRowid) : null
   })
 }
 
@@ -590,6 +591,8 @@ function createCompleteTaskTransaction(db, getTeamMembers, closeExpiredRaid) {
     WHERE task.id = @taskID
   `)
 
+  const selectRaidStatus = db.prepare("SELECT status FROM raid WHERE id = @raidID")
+
   return db.transaction((args) => {
     const now = currentDateISO()
 
@@ -600,9 +603,8 @@ function createCompleteTaskTransaction(db, getTeamMembers, closeExpiredRaid) {
       completedAt: now,
     })
 
-    const hasCompleted = markTaskDoneResult.changes > 0
-    if (!hasCompleted) {
-      return false
+    if (markTaskDoneResult.changes === 0) {
+      return null
     }
 
     closeExpiredRaid.run({ teamID: args.teamID, now })
@@ -628,8 +630,21 @@ function createCompleteTaskTransaction(db, getTeamMembers, closeExpiredRaid) {
       createdAt: now,
     })
 
-    return hasCompleted
+    let raidStatus = null
+    if (taskInfo.raidID !== null) {
+      raidStatus = selectRaidStatus.get({ raidID: taskInfo.raidID })?.status ?? null
+    }
+
+    return {
+      damage: roundHP(damage),
+      isTired: taskInfo.raidID !== null && damage < rawPower,
+      raidStatus,
+    }
   })
+}
+
+function roundHP(value) {
+  return Math.round(value * 100) / 100
 }
 
 function currentDateISO() {

@@ -119,7 +119,7 @@ function completeTask(req, res) {
     return res.status(409).send()
   }
 
-  return res.status(result ? 204 : 404).send()
+  return res.status(200).send(result)
 }
 
 function getTask(req, res) {
