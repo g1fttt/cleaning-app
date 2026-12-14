@@ -12,6 +12,12 @@ const INVITE_CODE_LEN = 8
 
 const CreateRouteSchema = zod.object({
   name: NameSchema,
+  maxClaimedTasks: zod.number().int().min(1).default(3),
+})
+
+const EditRouteSchema = zod.object({
+  name: NameSchema,
+  maxClaimedTasks: zod.number().int().min(1),
 })
 
 const JoinRouteSchema = zod.object({
@@ -20,21 +26,30 @@ const JoinRouteSchema = zod.object({
 
 export const router = express.Router()
 router.post("/create", auth.requireAuth, createTeam)
+router.put("/:teamID/edit", auth.requireAuth, requireTeamMember, requireTeamAdmin, editTeam)
 router.delete("/:teamID/delete", auth.requireAuth, deleteTeam)
 router.post("/join", auth.requireAuth, joinTeam)
 router.get("{/:teamID}", auth.requireAuth, getTeam)
 router.get("/:teamID/members", auth.requireAuth, getTeamMembers)
 
 async function createTeam(req, res) {
-  const { name } = await CreateRouteSchema.parseAsync(req.body)
+  const { name, maxClaimedTasks } = await CreateRouteSchema.parseAsync(req.body)
   const inviteCode = crypto
     .randomBytes(INVITE_CODE_LEN / 2)
     .toString("hex")
     .toUpperCase()
 
-  global.db.addTeam({ name, inviteCode, userID: req.user.id })
+  const id = global.db.addTeam({ name, inviteCode, maxClaimedTasks, userID: req.user.id })
 
-  return res.status(201).send({ inviteCode })
+  return res.status(201).send({ id, inviteCode })
+}
+
+async function editTeam(req, res) {
+  const { name, maxClaimedTasks } = await EditRouteSchema.parseAsync(req.body)
+
+  const result = global.db.editTeam({ id: req.params.teamID, name, maxClaimedTasks })
+
+  return res.status(result ? 204 : 404).send()
 }
 
 function deleteTeam(req, res) {

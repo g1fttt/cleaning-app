@@ -150,10 +150,17 @@ function prepareOperations(db) {
      */
     getRaid: createGetRaidTransaction(db, st.getRaid, st.closeExpiredRaid),
     /**
-     * @param {{ name: string, inviteCode: string, userID: number }} args
-     * @returns {bool}
+     * @param {{ name: string, inviteCode: string, maxClaimedTasks?: number, userID: number }} args
+     * @returns {number | null}
      */
     addTeam: createAddTeamTransaction(db, st.joinTeam),
+    /**
+     * @param {{ id: number, name: string, maxClaimedTasks: number }} args
+     * @returns {bool}
+     */
+    editTeam: (args) => {
+      return st.editTeam.run(args).changes > 0
+    },
     /**
      * @param {{ userID: number, inviteCode: string }} args
      * @returns {bool}
@@ -408,6 +415,12 @@ function prepareStatements(db) {
       )
   `)
 
+  const editTeam = db.prepare(`
+    UPDATE team
+    SET name = @name, max_claimed_tasks = @maxClaimedTasks
+    WHERE id = @id
+  `)
+
   const joinTeam = db.prepare(`
     INSERT INTO team_user (team_id, user_id, role)
     VALUES (@teamID, @userID, @role)
@@ -464,6 +477,7 @@ function prepareStatements(db) {
     getTeamMember,
     getTeamMembers,
     deleteTeam,
+    editTeam,
     joinTeam,
     claimTask,
     unclaimTask,
@@ -477,17 +491,21 @@ function prepareStatements(db) {
 
 function createAddTeamTransaction(db, joinTeam) {
   const createTeam = db.prepare(`
-    INSERT INTO team (name, invite_code)
-    VALUES (@name, @inviteCode)
+    INSERT INTO team (name, invite_code, max_claimed_tasks)
+    VALUES (@name, @inviteCode, @maxClaimedTasks)
   `)
 
   return db.transaction((args) => {
-    const createTeamResult = createTeam.run(args)
-    const teamID = createTeamResult.lastInsertRowid
+    const createTeamResult = createTeam.run({
+      name: args.name,
+      inviteCode: args.inviteCode,
+      maxClaimedTasks: args.maxClaimedTasks ?? 3,
+    })
+    const teamID = Number(createTeamResult.lastInsertRowid)
 
     const joinTeamResult = joinTeam.run({ teamID, userID: args.userID, role: Roles.Admin })
 
-    return joinTeamResult.changes > 0
+    return joinTeamResult.changes > 0 ? teamID : null
   })
 }
 
