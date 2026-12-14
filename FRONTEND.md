@@ -4,11 +4,10 @@
 
 ---
 
-## 1. Оставшиеся клиентские адаптеры
+## 1. Текущие клиентские заметки
 
 ### Команды — `client/src/api/teams.js`
-- **`enrichTeamSummary` (дополнительные запросы на карточку команды)**:
-  - `GET /api/teams` возвращает `{ id, name, inviteCode, maxClaimedTasks }`, поэтому клиент догружает `role`, `memberCount`, `myClaimedCount`, `openTasksCount` и `activeRaid` параллельными запросами к `/members`, `/tasks` и `/raids`.
+- Работает напрямую с `GET /api/teams` и `GET /api/teams/:teamID` — сервер сразу возвращает `role`, `memberCount`, `myClaimedCount`, `openTasksCount` и сводку `activeRaid`.
 
 ### Задачи — `TaskCard.vue`
 - В карточке выполненной задачи (`Done`) часть `~ −N HP` отображается из поля `task.damage`, возвращаемого сервером (`contribution.damage`).
@@ -24,7 +23,7 @@
 - [x] **`POST /api/teams/create`**: принимать опциональный `maxClaimedTasks` (целое `>= 1`, по умолчанию `3`) и возвращать `{ id, inviteCode }`.
 - [x] **`PUT /api/teams/:teamID/edit`** (только админ): обновление `name` и `maxClaimedTasks`.
 - [x] **`POST /api/teams/join`**: обработать несуществующий `inviteCode` (`404` вместо падения деструктуризации `const { teamID } = ...`).
-- [ ] **`GET /api/teams`** (опционально): вернуть сразу `role`, `memberCount`, `myClaimedCount`, `openTasksCount` и сводку `activeRaid`.
+- [x] **`GET /api/teams`** (опционально): вернуть сразу `role`, `memberCount`, `myClaimedCount`, `openTasksCount` и сводку `activeRaid`.
 
 ### Задачи (`server/src/api/tasks.js`, `server/src/database.js`)
 - [x] **`GET /api/teams/:teamID/tasks`**: `task.id` добавлен в `SELECT` (для симметрии можно добавить и в `getTask`).

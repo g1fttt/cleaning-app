@@ -187,9 +187,10 @@ All fills, strokes, and text colors must bind to these variables (no hardcoded h
 
 ---
 
-## 7. Not Yet Designed (Future Screens & States)
+## 7. Not Yet Designed in Figma (Implemented Directly in `client/`)
 
-- **Feedback (Stage 8):** Floating damage popup (`−5 HP` / `−1 HP ~ tired`).
-- **Errors & limits:** `Input field` error state, inline form validation / rate-limit error banners, disabled `Claim` state when at task limit (`3/3`), optional `Start raid screen — Blocked` screen (master `Raid preview card State=Blocked` already exists).
-- **Loading states (Stage 9):** Optional skeleton/submitting button state.
-- **Desktop responsive layout (Stage 9):** Scaling the `358 px` mobile column to desktop viewports.
+- **Boss & app artwork (Stage 8):** Nord pixel-grid SVGs for all 4 bosses + fallback (`client/src/assets/bosses/`) and app shield emblem (`client/src/assets/logo.svg`).
+- **Feedback (Stage 8):** Floating damage popup (`−5 HP` / `−1 HP ~ tired`, `DamagePopup.vue`).
+- **Errors & limits:** `BaseInput` inline error state mapped from server Zod responses, disabled `Claim` hint (`Claim limit reached`), optional `Start raid screen — Blocked` screen (master `Raid preview card State=Blocked` already exists).
+- **Loading states (Stage 9):** `SkeletonBlock.vue` card skeletons for `Home`, `Team`, `RaidDetail`, and `StartRaid`.
+- **Desktop responsive layout (Stage 9):** Scales `--content-max-width` to `640 px` at `≥ 768 px` while keeping auth, forms, and modals at `--form-max-width: 480 px`.
