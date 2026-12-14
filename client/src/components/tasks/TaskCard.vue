@@ -28,7 +28,12 @@
       </span>
     </div>
 
-    <div v-if="cardState === 'open'" class="task-card__actions task-card__actions--end">
+    <div
+      v-if="cardState === 'open'"
+      class="task-card__actions"
+      :class="claimDisabled ? 'task-card__actions--between' : 'task-card__actions--end'"
+    >
+      <span v-if="claimDisabled" class="task-card__limit-hint">Claim limit reached</span>
       <button
         class="task-card__claim-btn"
         type="button"
@@ -224,6 +229,12 @@ const doneSummary = computed(() => {
 
 .task-card__actions--between {
   justify-content: space-between;
+}
+
+.task-card__limit-hint {
+  font-size: var(--text-xs);
+  color: var(--color-text);
+  opacity: var(--opacity-muted);
 }
 
 .task-card__claim-btn {

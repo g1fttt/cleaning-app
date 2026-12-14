@@ -17,7 +17,9 @@
             label="Team name"
             placeholder="e.g. Family"
             :maxlength="64"
+            :error="fieldErrors.name"
             required
+            @update:model-value="clearFieldError('name')"
           />
 
           <StepperField
@@ -65,6 +67,7 @@ import ConfirmDeleteModal from "@/components/ui/ConfirmDeleteModal.vue"
 import StepperField from "@/components/ui/StepperField.vue"
 import { Roles } from "@/constants"
 import { useTeamsStore } from "@/stores/teams"
+import { extractFieldErrors, hasFieldErrors } from "@/utils/errors"
 
 import { computed, onMounted, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
@@ -80,6 +83,7 @@ const name = ref("")
 const originalName = ref("")
 const maxClaimedTasks = ref(3)
 const teamRole = ref(Roles.Admin)
+const fieldErrors = ref({})
 const errorMessage = ref("")
 const isLoadingTeam = ref(false)
 const isSubmitting = ref(false)
@@ -130,11 +134,18 @@ async function loadExistingTeam() {
   }
 }
 
+function clearFieldError(field) {
+  if (fieldErrors.value[field]) {
+    fieldErrors.value = { ...fieldErrors.value, [field]: "" }
+  }
+}
+
 async function handleSubmit() {
   errorMessage.value = ""
+  fieldErrors.value = {}
   const trimmedName = name.value.trim()
   if (!trimmedName) {
-    errorMessage.value = "Team name is required"
+    fieldErrors.value = { name: "Team name is required" }
     return
   }
 
@@ -159,7 +170,12 @@ async function handleSubmit() {
       await router.push({ name: "home" })
     }
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Failed to save team"
+    const parsed = extractFieldErrors(error)
+    if (hasFieldErrors(parsed)) {
+      fieldErrors.value = parsed
+    } else {
+      errorMessage.value = error instanceof Error ? error.message : "Failed to save team"
+    }
   } finally {
     isSubmitting.value = false
   }

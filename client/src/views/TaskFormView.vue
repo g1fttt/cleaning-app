@@ -16,7 +16,9 @@
             label="Title"
             placeholder="e.g. Wipe kitchen counters"
             :maxlength="64"
+            :error="fieldErrors.title"
             required
+            @update:model-value="clearFieldError('title')"
           />
 
           <DifficultySelector v-model="difficulty" />
@@ -26,6 +28,8 @@
             label="Category (optional)"
             placeholder="e.g. Kitchen"
             :maxlength="64"
+            :error="fieldErrors.category"
+            @update:model-value="clearFieldError('category')"
           />
         </div>
 
@@ -67,6 +71,7 @@ import DifficultySelector from "@/components/ui/DifficultySelector.vue"
 import { Difficulty, Roles, TaskStatus } from "@/constants"
 import { useTasksStore } from "@/stores/tasks"
 import { useTeamsStore } from "@/stores/teams"
+import { extractFieldErrors, hasFieldErrors } from "@/utils/errors"
 
 import { computed, onMounted, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
@@ -85,6 +90,7 @@ const originalTitle = ref("")
 const difficulty = ref(Difficulty.Easy)
 const category = ref("")
 const taskStatus = ref(TaskStatus.Open)
+const fieldErrors = ref({})
 const errorMessage = ref("")
 const isLoading = ref(false)
 const isSubmitting = ref(false)
@@ -137,11 +143,18 @@ async function loadInitialData() {
   }
 }
 
+function clearFieldError(field) {
+  if (fieldErrors.value[field]) {
+    fieldErrors.value = { ...fieldErrors.value, [field]: "" }
+  }
+}
+
 async function handleSubmit() {
   errorMessage.value = ""
+  fieldErrors.value = {}
   const trimmedTitle = title.value.trim()
   if (!trimmedTitle) {
-    errorMessage.value = "Title is required"
+    fieldErrors.value = { title: "Title is required" }
     return
   }
 
@@ -162,7 +175,12 @@ async function handleSubmit() {
 
     await router.push({ name: "team", params: { teamID: teamID.value } })
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Failed to save task"
+    const parsed = extractFieldErrors(error)
+    if (hasFieldErrors(parsed)) {
+      fieldErrors.value = parsed
+    } else {
+      errorMessage.value = error instanceof Error ? error.message : "Failed to save task"
+    }
   } finally {
     isSubmitting.value = false
   }

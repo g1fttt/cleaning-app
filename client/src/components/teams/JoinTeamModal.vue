@@ -8,7 +8,9 @@
         label="Invite code"
         placeholder="e.g. A3F9C10B"
         :maxlength="8"
+        :error="fieldError"
         required
+        @update:model-value="fieldError = ''"
       />
 
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
@@ -30,6 +32,7 @@ import BaseButton from "@/components/ui/BaseButton.vue"
 import BaseInput from "@/components/ui/BaseInput.vue"
 import BaseModal from "@/components/ui/BaseModal.vue"
 import { useTeamsStore } from "@/stores/teams"
+import { extractFieldErrors } from "@/utils/errors"
 
 import { ref, watch } from "vue"
 
@@ -45,6 +48,7 @@ const emit = defineEmits(["close", "joined"])
 const teamsStore = useTeamsStore()
 
 const inviteCode = ref("")
+const fieldError = ref("")
 const errorMessage = ref("")
 const isSubmitting = ref(false)
 
@@ -53,6 +57,7 @@ watch(
   (isOpen) => {
     if (isOpen) {
       inviteCode.value = ""
+      fieldError.value = ""
       errorMessage.value = ""
     }
   },
@@ -66,9 +71,10 @@ function handleClose() {
 
 async function handleSubmit() {
   errorMessage.value = ""
+  fieldError.value = ""
   const code = inviteCode.value.trim().toUpperCase()
   if (!code) {
-    errorMessage.value = "Invite code is required"
+    fieldError.value = "Invite code is required"
     return
   }
 
@@ -79,7 +85,12 @@ async function handleSubmit() {
     emit("joined")
     emit("close")
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Could not join team"
+    const parsed = extractFieldErrors(error)
+    if (parsed.inviteCode) {
+      fieldError.value = parsed.inviteCode
+    } else {
+      errorMessage.value = error instanceof Error ? error.message : "Could not join team"
+    }
   } finally {
     isSubmitting.value = false
   }

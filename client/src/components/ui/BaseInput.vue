@@ -50,6 +50,7 @@ defineProps({
 
 const emit = defineEmits(["update:modelValue"])
 const inputId = useId()
+const messageId = `${inputId}-msg`
 
 function onInput(event) {
   emit("update:modelValue", event.target.value)
@@ -77,14 +78,16 @@ function onInput(event) {
         :disabled="disabled"
         :minlength="minlength"
         :maxlength="maxlength"
+        :aria-invalid="Boolean(error)"
+        :aria-describedby="error || helper ? messageId : undefined"
         @input="onInput"
       />
       <div v-if="$slots.action" class="input-field__action">
         <slot name="action" />
       </div>
     </div>
-    <p v-if="error" class="input-field__error">{{ error }}</p>
-    <p v-else-if="helper" class="input-field__helper">{{ helper }}</p>
+    <p v-if="error" :id="messageId" class="input-field__error" role="alert">{{ error }}</p>
+    <p v-else-if="helper" :id="messageId" class="input-field__helper">{{ helper }}</p>
   </div>
 </template>
 

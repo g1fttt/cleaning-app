@@ -7,6 +7,7 @@ import AuthTabs from "@/components/auth/AuthTabs.vue"
 import BaseButton from "@/components/ui/BaseButton.vue"
 import BaseInput from "@/components/ui/BaseInput.vue"
 import { useAuthStore } from "@/stores/auth"
+import { extractFieldErrors, hasFieldErrors } from "@/utils/errors"
 
 const router = useRouter()
 const route = useRoute()
@@ -14,11 +15,19 @@ const authStore = useAuthStore()
 
 const login = ref("")
 const password = ref("")
+const fieldErrors = ref({})
 const errorMessage = ref("")
 const isSubmitting = ref(false)
 
+function clearFieldError(field) {
+  if (fieldErrors.value[field]) {
+    fieldErrors.value = { ...fieldErrors.value, [field]: "" }
+  }
+}
+
 async function handleSubmit() {
   errorMessage.value = ""
+  fieldErrors.value = {}
   isSubmitting.value = true
 
   try {
@@ -26,7 +35,12 @@ async function handleSubmit() {
     const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/"
     await router.push(redirect)
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Failed to log in"
+    const parsed = extractFieldErrors(error)
+    if (hasFieldErrors(parsed)) {
+      fieldErrors.value = parsed
+    } else {
+      errorMessage.value = error instanceof Error ? error.message : "Failed to log in"
+    }
   } finally {
     isSubmitting.value = false
   }
@@ -47,7 +61,9 @@ async function handleSubmit() {
             placeholder="Enter your login"
             autocomplete="username"
             :maxlength="32"
+            :error="fieldErrors.login"
             required
+            @update:model-value="clearFieldError('login')"
           />
           <BaseInput
             v-model="password"
@@ -56,7 +72,9 @@ async function handleSubmit() {
             placeholder="Enter your password"
             autocomplete="current-password"
             :maxlength="48"
+            :error="fieldErrors.password"
             required
+            @update:model-value="clearFieldError('password')"
           />
         </div>
 

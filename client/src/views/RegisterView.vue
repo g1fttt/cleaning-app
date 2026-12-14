@@ -7,6 +7,7 @@ import AuthTabs from "@/components/auth/AuthTabs.vue"
 import BaseButton from "@/components/ui/BaseButton.vue"
 import BaseInput from "@/components/ui/BaseInput.vue"
 import { useAuthStore } from "@/stores/auth"
+import { extractFieldErrors, hasFieldErrors } from "@/utils/errors"
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -15,19 +16,37 @@ const name = ref("")
 const login = ref("")
 const password = ref("")
 const confirmPassword = ref("")
+const fieldErrors = ref({})
 const errorMessage = ref("")
 const isSubmitting = ref(false)
 
+function clearFieldError(field) {
+  if (fieldErrors.value[field]) {
+    fieldErrors.value = { ...fieldErrors.value, [field]: "" }
+  }
+}
+
 async function handleSubmit() {
   errorMessage.value = ""
+  fieldErrors.value = {}
+
+  if (!name.value.trim()) {
+    fieldErrors.value = { name: "Name is required" }
+    return
+  }
+
+  if (!login.value.trim()) {
+    fieldErrors.value = { login: "Login is required" }
+    return
+  }
 
   if (password.value.length < 8) {
-    errorMessage.value = "Password must be at least 8 characters"
+    fieldErrors.value = { password: "Password must be at least 8 characters" }
     return
   }
 
   if (password.value !== confirmPassword.value) {
-    errorMessage.value = "Passwords do not match"
+    fieldErrors.value = { confirmPassword: "Passwords do not match" }
     return
   }
 
@@ -39,7 +58,12 @@ async function handleSubmit() {
     await authStore.login(trimmedLogin, password.value)
     await router.push("/")
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Failed to register"
+    const parsed = extractFieldErrors(error)
+    if (hasFieldErrors(parsed)) {
+      fieldErrors.value = parsed
+    } else {
+      errorMessage.value = error instanceof Error ? error.message : "Failed to register"
+    }
   } finally {
     isSubmitting.value = false
   }
@@ -60,7 +84,9 @@ async function handleSubmit() {
             placeholder="Your display name"
             autocomplete="name"
             :maxlength="64"
+            :error="fieldErrors.name"
             required
+            @update:model-value="clearFieldError('name')"
           />
           <BaseInput
             v-model="login"
@@ -68,7 +94,9 @@ async function handleSubmit() {
             placeholder="Choose a login"
             autocomplete="username"
             :maxlength="32"
+            :error="fieldErrors.login"
             required
+            @update:model-value="clearFieldError('login')"
           />
           <BaseInput
             v-model="password"
@@ -78,7 +106,9 @@ async function handleSubmit() {
             autocomplete="new-password"
             :minlength="8"
             :maxlength="48"
+            :error="fieldErrors.password"
             required
+            @update:model-value="clearFieldError('password')"
           />
           <BaseInput
             v-model="confirmPassword"
@@ -88,7 +118,9 @@ async function handleSubmit() {
             autocomplete="new-password"
             :minlength="8"
             :maxlength="48"
+            :error="fieldErrors.confirmPassword"
             required
+            @update:model-value="clearFieldError('confirmPassword')"
           />
         </div>
 
