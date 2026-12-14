@@ -1,16 +1,3 @@
-<script setup></script>
-
 <template>
-  <header>
-    <nav>
-      <RouterLink to="/">Home</RouterLink> |
-      <RouterLink to="/login">Login</RouterLink>
-    </nav>
-  </header>
-
-  <main>
-    <RouterView />
-  </main>
+  <RouterView />
 </template>
-
-<style scoped></style>

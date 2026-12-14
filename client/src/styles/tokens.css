@@ -1,0 +1,30 @@
+:root {
+  --color-bg: #2e3440;
+  --color-main: #434c5e;
+  --color-focused: #4c566a;
+  --color-text: #e5e9f0;
+  --color-accent: #88c0d0;
+  --color-accent-text: #2e3440;
+  --color-danger: #bf616a;
+  --color-success: #a3be8c;
+  --color-warning: #ebcb8b;
+
+  --font-mono: "Ubuntu Sans Mono", monospace;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 26px;
+
+  --opacity-primary: 1;
+  --opacity-prominent: 0.85;
+  --opacity-secondary: 0.75;
+  --opacity-muted: 0.7;
+  --opacity-placeholder: 0.45;
+
+  --content-max-width: 480px;
+  --page-gutter: 16px;
+  --nav-height: 52px;
+  --modal-top: 22vh;
+}

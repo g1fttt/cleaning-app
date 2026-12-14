@@ -12,6 +12,8 @@ A Habitica-style web app for distributing household chores within a family "team
 
 `ROADMAP.md` is the source of truth for the plan: data model, damage mechanics, stage-by-stage checklist, and the 6-week schedule (submission ≈ mid-December 2026). Check it before giving advice so hints match the agreed decisions and current stage.
 
+`DESIGN.md` is the source of truth for the UI design system and Figma file: Nord color tokens, typography (`Ubuntu Sans Mono`, `0%` letter spacing), badge/button standards, agreed UX rules, and the current inventory of screens and components. Check it before designing in Figma or giving frontend UI advice.
+
 ## Commands
 
 `client/` and `server/` are separate npm projects (no workspaces); run commands inside each folder.

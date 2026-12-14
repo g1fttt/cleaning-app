@@ -1,61 +1,64 @@
+import { computed, ref } from "vue"
 import { defineStore } from "pinia"
-import { ref } from "vue"
 
-const API_URL = "/api"
-
-// TODO: Fetch wrapper
+import { fetchCurrentUser, loginAccount, logoutAccount, registerAccount } from "@/api/auth"
 
 export const useAuthStore = defineStore("auth", () => {
   const user = ref(null)
+  const initialized = ref(false)
+  let initPromise = null
+
+  const isAuthenticated = computed(() => user.value !== null)
+
+  async function fetchUser() {
+    try {
+      user.value = await fetchCurrentUser()
+    } catch {
+      user.value = null
+    } finally {
+      initialized.value = true
+    }
+  }
+
+  function init() {
+    if (initialized.value) {
+      return Promise.resolve()
+    }
+    if (!initPromise) {
+      initPromise = fetchUser().finally(() => {
+        initPromise = null
+      })
+    }
+    return initPromise
+  }
+
+  async function register(name, login, password) {
+    await registerAccount({ name, login, password })
+  }
+
+  async function login(loginName, password) {
+    const loggedInUser = await loginAccount({ login: loginName, password })
+    user.value = loggedInUser
+    initialized.value = true
+    return loggedInUser
+  }
+
+  async function logout() {
+    try {
+      await logoutAccount()
+    } finally {
+      user.value = null
+    }
+  }
 
   return {
-    register: async (name, login, password) => {
-      const res = await fetch(API_URL + "/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ name, login, password }),
-      })
-
-      if (!res.ok) {
-        const j = await res.json()
-
-        throw new Error(j.message)
-      }
-    },
-    login: async (login, password) => {
-      const res = await fetch(API_URL + "/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ login, password }),
-      })
-
-      try {
-        const j = await res.json()
-
-        if (!res.ok) {
-          throw new Error(j.message)
-        }
-
-        user.value = j
-      } catch {
-        user.value = null
-      }
-    },
-    logout: async () => {
-      await fetch(API_URL + "/auth/logout", { method: "POST", credentials: "include" })
-
-      user.value = null
-    },
-    fetchUser: async () => {
-      try {
-        const res = await fetch(API_URL + "/me", { credentials: "include" })
-
-        user.value = res.ok ? await res.json() : null
-      } catch {
-        user.value = null
-      }
-    },
+    user,
+    initialized,
+    isAuthenticated,
+    init,
+    fetchUser,
+    register,
+    login,
+    logout,
   }
 })

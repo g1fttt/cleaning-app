@@ -1,3 +1,8 @@
+import "@fontsource/ubuntu-sans-mono/400.css"
+import "@fontsource/ubuntu-sans-mono/500.css"
+import "./styles/tokens.css"
+import "./styles/base.css"
+
 import { createApp } from "vue"
 import { createPinia } from "pinia"
 

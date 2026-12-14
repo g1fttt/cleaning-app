@@ -7,6 +7,7 @@ import fs from "node:fs"
 
 /**
  * @typedef {Object} Task
+ * @property {number} [id]
  * @property {number} assigneeID
  * @property {string} title
  * @property {TaskDifficulty} difficulty
@@ -160,7 +161,7 @@ function prepareOperations(db) {
      * @param {{ userID: number, inviteCode: string }} args
      * @returns {bool}
      */
-    joinTeamViaInviteCode: createJoinTeamViaInviteCodeTransaction(db, st.joinTeam),
+    joinTeamByInviteCode: createJoinTeamByInviteCodeTransaction(db, st.joinTeam),
     /**
      * @param {{ id: number, userID: number }} args
      * @returns {Team}
@@ -305,6 +306,7 @@ function prepareStatements(db) {
 
   const getTasks = db.prepare(`
     SELECT
+      task.id,
       task.assignee_id AS assigneeID,
       task.title,
       task.difficulty,
@@ -483,13 +485,14 @@ function createAddTeamTransaction(db, joinTeam) {
   })
 }
 
-function createJoinTeamViaInviteCodeTransaction(db, joinTeam) {
-  const findTeamByInviteCode = db.prepare(
-    "SELECT id AS teamID FROM team WHERE invite_code = @inviteCode",
-  )
+function createJoinTeamByInviteCodeTransaction(db, joinTeam) {
+  const findTeamByInviteCode = db.prepare("SELECT id FROM team WHERE invite_code = @inviteCode")
 
   return db.transaction((args) => {
-    const { teamID } = findTeamByInviteCode.get(args)
+    const foundTeam = findTeamByInviteCode.get({ inviteCode: args.inviteCode })
+    if (!foundTeam) {
+      return false
+    }
 
     const joinTeamResult = joinTeam.run({ teamID, userID: args.userID, role: Roles.Member })
 

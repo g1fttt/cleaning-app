@@ -61,7 +61,10 @@ function getTeam(req, res) {
 async function joinTeam(req, res) {
   const { inviteCode } = await JoinRouteSchema.parseAsync(req.body)
 
-  global.db.joinTeamViaInviteCode({ userID: req.user.id, inviteCode })
+  const joinedTeam = global.db.joinTeamByInviteCode({ userID: req.user.id, inviteCode })
+  if (!joinedTeam) {
+    return res.status(404).send()
+  }
 
   return res.status(204).send()
 }
