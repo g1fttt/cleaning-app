@@ -17,6 +17,7 @@ import fs from "node:fs"
  * @property {number} createdBy
  * @property {string} createdAt
  * @property {string} completedAt
+ * @property {number | null} damage
  */
 
 /**
@@ -119,7 +120,7 @@ function prepareOperations(db) {
       return result.changes > 0
     },
     /**
-     * @param {{ id: number }} args
+     * @param {{ id: number, teamID: number }} args
      * @returns {bool}
      */
     deleteTask: (args) => {
@@ -291,10 +292,13 @@ function prepareStatements(db) {
     VALUES (@teamID, @title, @difficulty, @category, @createdBy, @createdAt)
   `)
 
-  const deleteTask = db.prepare("DELETE FROM task WHERE id = @id")
+  const deleteTask = db.prepare(
+    "DELETE FROM task WHERE id = @id AND team_id = @teamID AND status != 'done'",
+  )
 
   const getTask = db.prepare(`
     SELECT
+      task.id,
       task.assignee_id AS assigneeID,
       task.title,
       task.difficulty,
@@ -302,9 +306,11 @@ function prepareStatements(db) {
       task.status,
       task.created_by AS createdBy,
       task.created_at AS createdAt,
-      task.completed_at AS completedAt
+      task.completed_at AS completedAt,
+      contribution.damage
     FROM task
     JOIN team_user ON team_user.team_id = task.team_id
+    LEFT JOIN contribution ON contribution.task_id = task.id
     WHERE task.id = @id AND team_user.team_id = @teamID AND team_user.user_id = @userID
   `)
 
@@ -318,9 +324,11 @@ function prepareStatements(db) {
       task.status,
       task.created_by AS createdBy,
       task.created_at AS createdAt,
-      task.completed_at AS completedAt
+      task.completed_at AS completedAt,
+      contribution.damage
     FROM task
     JOIN team_user ON team_user.team_id = task.team_id
+    LEFT JOIN contribution ON contribution.task_id = task.id
     WHERE team_user.team_id = @teamID AND team_user.user_id = @userID
   `)
 
@@ -441,7 +449,7 @@ function prepareStatements(db) {
   const editTask = db.prepare(`
     UPDATE task
     SET title = @title, difficulty = @difficulty, category = @category
-    WHERE id = @id AND status = 'open' AND team_id = @teamID
+    WHERE id = @id AND status != 'done' AND team_id = @teamID
   `)
 
   const addSession = db.prepare(`

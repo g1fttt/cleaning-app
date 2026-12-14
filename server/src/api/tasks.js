@@ -5,7 +5,7 @@ import { NameSchema, NonEmptyStringSchema } from "./mod.js"
 
 import express from "express"
 import zod from "zod"
-import { Difficulty } from "../constants.js"
+import { Difficulty, TaskStatus } from "../constants.js"
 
 const CreateOrEditRouteSchema = zod.object({
   title: NameSchema,
@@ -55,7 +55,19 @@ async function createTask(req, res) {
 }
 
 function deleteTask(req, res) {
-  const result = global.db.deleteTask({ id: req.params.taskID })
+  const task = global.db.getTask({
+    id: req.params.taskID,
+    teamID: req.params.teamID,
+    userID: req.user.id,
+  })
+  if (!task) {
+    return res.status(404).send()
+  }
+  if (task.status === TaskStatus.Done) {
+    return res.status(409).send({ message: "Cannot delete a completed task" })
+  }
+
+  const result = global.db.deleteTask({ id: req.params.taskID, teamID: req.params.teamID })
 
   return res.status(result ? 204 : 404).send()
 }
@@ -63,7 +75,7 @@ function deleteTask(req, res) {
 async function editTask(req, res) {
   const { title, difficulty, category } = await CreateOrEditRouteSchema.parseAsync(req.body)
 
-  global.db.editTask({
+  const result = global.db.editTask({
     id: req.params.taskID,
     teamID: req.params.teamID,
     title,
@@ -71,7 +83,7 @@ async function editTask(req, res) {
     category,
   })
 
-  return res.status(204).send()
+  return res.status(result ? 204 : 404).send()
 }
 
 function claimTask(req, res) {

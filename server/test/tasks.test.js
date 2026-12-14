@@ -89,7 +89,7 @@ describe("Tasks", () => {
       }
     }
 
-    await t.test("Unclaim claimed tasks", async (t) => {
+    await t.test("Unclaim claimed tasks", async () => {
       for (let i = 1; i <= testTasks.length; ++i) {
         await helper.makeRequest(`/api/teams/1/tasks/${i}/unclaim`, "POST")
       }
@@ -118,10 +118,26 @@ describe("Tasks", () => {
   })
 
   test("Delete", async (t) => {
-    const { res: deleteRes } = await helper.makeRequest("/api/teams/1/tasks/2/delete", "DELETE")
-    t.assert.strictEqual(deleteRes.status, 204)
+    await t.test("Open task", async (t) => {
+      const { res: deleteRes } = await helper.makeRequest("/api/teams/1/tasks/2/delete", "DELETE")
+      t.assert.strictEqual(deleteRes.status, 204)
 
-    const { data: getData } = await helper.makeRequest("/api/teams/1/tasks/2")
-    t.assert.strictEqual(getData, null)
+      const { data: getData } = await helper.makeRequest("/api/teams/1/tasks/2")
+      t.assert.strictEqual(getData, null)
+    })
+
+    await t.test("Completed task returns conflict", async (t) => {
+      const { res } = await helper.makeRequest("/api/teams/1/tasks/1/delete", "DELETE")
+      t.assert.strictEqual(res.status, 409)
+    })
+
+    await t.test("Task from another team is isolated", async (t) => {
+      const otherTeam = await helper.createTeam("Second team")
+      const { res } = await helper.makeRequest(
+        `/api/teams/${otherTeam.id}/tasks/3/delete`,
+        "DELETE",
+      )
+      t.assert.strictEqual(res.status, 404)
+    })
   })
 })
